@@ -54,7 +54,6 @@ models/
 *.gguf
 *.safetensors
 *.pdiparams
-*.whl
 
 # Downloaded Redis distribution and vendored DINOv3 checkout
 /pipeline/vehicle/recognition/plate/license_plate_plugin/assets/vendor/dinov3/
