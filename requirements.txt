@@ -1,5 +1,5 @@
 # Consolidated project dependencies for CPython 3.11, Linux x86-64.
-# Merged from pipeline/vehicle/requirements{,-console}.txt.
+# Merged from src/vehicle/requirements{,-console}.txt.
 # Includes legacy TensorRT/export and review-agent dependencies.
 # Excludes third-party DINOv3 training/development and Redis validation tools.
 # Run pip from waycon-main/ so the bundled wheel path resolves correctly.

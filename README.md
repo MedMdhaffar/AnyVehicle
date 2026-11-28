@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="pipeline/frontend/public/any-vehicle-logo.png" width="320" height="320" alt="Any Vehicle logo" />
+<img src="src/frontend/public/any-vehicle-logo.png" width="320" height="320" alt="Any Vehicle logo" />
 
 # Any Vehicle · Waycon
 
@@ -23,7 +23,7 @@ Recorded video · RTSP cameras · Plate recognition · Vehicle attributes
 
 [Architecture](#system-architecture) · [Database schema](#database-schema) · [Evaluation](#evaluation-highlights) ·
 [Setup](#1-set-up-redis) · [Models](#3-download-and-place-recognition-models) ·
-[Technical report](waycon_pipeline_technical_report.md) · [License](LICENSE.md)
+[Technical report](docs/waycon_pipeline_technical_report.md) · [License](docs/LICENSE.md)
 
 </div>
 
@@ -71,14 +71,14 @@ workspace, with selected image evidence behind the results.
 
 ### GPU resource snapshot during analysis
 
-![GPU resource monitor captured during analysis](GPU%20profile.png)
+![GPU resource monitor captured during analysis](docs/GPU%20profile.png)
 
 The supplied monitor capture shows the displayed analysis process using
 **2,092 MiB of GPU memory**, with the visible history also reporting a maximum
 of **2,092 MiB**.
 ## System architecture
 
-![Waycon vehicle analytics architecture](architecture.png)
+![Waycon vehicle analytics architecture](docs/architecture.png)
 
 *Architecture supplied by the project team. The diagram presents the engine,
 Redis, logical recognition services, PostgreSQL and frontend as the main
@@ -113,7 +113,7 @@ responsibilities.*
 > in the illustration are architectural extensions, not active capabilities
 > verified by this README.
 
-See the [technical report](waycon_pipeline_technical_report.md) for the detailed
+See the [technical report](docs/waycon_pipeline_technical_report.md) for the detailed
 process boundaries, message contracts, database relationships and failure paths.
 The report describes the checkout inspected on **25 November 2026**, before the
 subsequent workspace relocation and asset-path cleanup; its old filesystem paths
@@ -124,7 +124,7 @@ workspace.
 
 DB1 uses a PostgreSQL star schema for vehicle tracks, plate readings, colour and
 manufacturer/model recognition. The detailed diagram below is exported directly
-from the supplied [Vehicle Star Schema HTML](pipeline/db1_contract/Vehicle%20Star%20Schema%20%281%29.html),
+from the supplied [Vehicle Star Schema HTML](src/db1_contract/Vehicle%20Star%20Schema%20%281%29.html),
 including all **16 tables**, column types, primary/foreign/unique keys, nullable
 fields and composite-key relationships.
 
@@ -132,7 +132,7 @@ fields and composite-key relationships.
 
 **Open at full size:** [High-resolution PNG](docs/media/vehicle-database-schema.png)
 · [Zoomable SVG](docs/media/vehicle-database-schema.svg)
-· [Interactive HTML](pipeline/db1_contract/Vehicle%20Star%20Schema%20%281%29.html)
+· [Interactive HTML](src/db1_contract/Vehicle%20Star%20Schema%20%281%29.html)
 
 The preview is **5,342 × 2,237 pixels**; open it to read the small column labels.
 The SVG stays sharp when zoomed. Download/open the HTML in a browser for its
@@ -149,9 +149,9 @@ interactive relationship highlighting.
 This is a static export of the supplied HTML, checked to contain the same 16
 table names as the development DDL. It does not include the separate
 `db1_delivery` bookkeeping tables. The schema definitions are in
-[`01_shared.sql`](pipeline/db1_contract/01_shared.sql) and
-[`02_vehicle.sql`](pipeline/db1_contract/02_vehicle.sql); setup and ownership rules
-are in the [DB1 contract README](pipeline/db1_contract/README.md).
+[`01_shared.sql`](src/db1_contract/01_shared.sql) and
+[`02_vehicle.sql`](src/db1_contract/02_vehicle.sql); setup and ownership rules
+are in the [DB1 contract README](docs/db1_contract/README.md).
 
 ### Shared dimensions and media
 
@@ -218,7 +218,7 @@ The schema's main integrity rules are:
 
 ## Evaluation highlights
 
-The technical report analyzes `waycon_video_12_fusion.csv`: **557 manually reviewed
+The technical report analyzes [`waycon_video_12_fusion.csv`](docs/waycon_video_12_fusion.csv): **557 manually reviewed
 field predictions** from two runs, representing 128 distinct run/vehicle-lifetime
 pairs. Recomputing the source CSV for this README confirmed **518 correct and 39
 incorrect predictions**, and agreement between `is_correct` and `review_verdict`
@@ -257,7 +257,7 @@ on all 557 rows.
 
 These are historical evaluation results, not a new benchmark of the current
 checkout or proof of accuracy changes from later fixes. Read the
-[full methodology, confusion analysis and limitations](waycon_pipeline_technical_report.md#5-evaluation-methodology-and-results)
+[full methodology, confusion analysis and limitations](docs/waycon_pipeline_technical_report.md#5-evaluation-methodology-and-results)
 before drawing deployment conclusions.
 
 ---
@@ -323,7 +323,8 @@ README (`waycon-main/`). All project paths are relative to that directory:
 ```text
 waycon-main/
 ├── requirements.txt
-├── pipeline/
+├── docs/
+├── src/
 ├── redis-8.2.11/
 └── wheel/
     └── llama_cpp_python-0.4.6-cp311-cp311-linux_x86_64.whl
@@ -463,7 +464,7 @@ still be verified on the target machine; the existing environment was not change
 ## 3. Download and place recognition models
 
 The package layout is described in
-[`pipeline/vehicle/recognition/README.md`](pipeline/vehicle/recognition/README.md).
+[`src/vehicle/recognition/README.md`](docs/vehicle/recognition/README.md).
 The destinations below were checked against `recognition/config.py`, the LFM
 asset resolver and `plate/license_plate_plugin/configuration/local_reproduction.json`.
 All commands in this section run from `waycon-main/`, with the Python environment
@@ -472,15 +473,15 @@ activated. Do not download again if the correct assets are already present.
 Create the destination directories:
 
 ```bash
-mkdir -p pipeline/vehicle/recognition/attributes/models
-mkdir -p pipeline/vehicle/recognition/plate/models
-mkdir -p pipeline/vehicle/recognition/plate/license_plate_plugin/assets/models/dinov3
-mkdir -p pipeline/vehicle/recognition/plate/license_plate_plugin/assets/models/arabic_PP-OCRv5_mobile_rec
+mkdir -p src/vehicle/recognition/attributes/models
+mkdir -p src/vehicle/recognition/plate/models
+mkdir -p src/vehicle/recognition/plate/license_plate_plugin/assets/models/dinov3
+mkdir -p src/vehicle/recognition/plate/license_plate_plugin/assets/models/arabic_PP-OCRv5_mobile_rec
 ```
 
 ### Model inventory
 
-Paths in this table are relative to `pipeline/vehicle/recognition/`.
+Paths in this table are relative to `src/vehicle/recognition/`.
 
 | Component | Required destination | Source |
 |---|---|---|
@@ -505,9 +506,9 @@ Download these exact filenames from the
 [official LiquidAI GGUF repository](https://huggingface.co/LiquidAI/LFM2.5-VL-450M-GGUF/tree/main):
 
 ```bash
-wget -O pipeline/vehicle/recognition/attributes/models/LFM2.5-VL-450M-BF16.gguf \
+wget -O src/vehicle/recognition/attributes/models/LFM2.5-VL-450M-BF16.gguf \
   'https://huggingface.co/LiquidAI/LFM2.5-VL-450M-GGUF/resolve/main/LFM2.5-VL-450M-BF16.gguf'
-wget -O pipeline/vehicle/recognition/attributes/models/mmproj-LFM2.5-VL-450m-BF16.gguf \
+wget -O src/vehicle/recognition/attributes/models/mmproj-LFM2.5-VL-450m-BF16.gguf \
   'https://huggingface.co/LiquidAI/LFM2.5-VL-450M-GGUF/resolve/main/mmproj-LFM2.5-VL-450m-BF16.gguf'
 ```
 
@@ -515,7 +516,7 @@ The lowercase `m` in the projector filename is intentional. Retain
 `attributes/models/gguf-assets.sha256`; check the files against it:
 
 ```bash
-(cd pipeline/vehicle/recognition/attributes/models && sha256sum -c gguf-assets.sha256)
+(cd src/vehicle/recognition/attributes/models && sha256sum -c gguf-assets.sha256)
 ```
 
 The optional Hugging Face directory `attributes/models/LFM2.5-VL-450M/` is not
@@ -532,11 +533,11 @@ contains several input resolutions. Download the exact **t-640** model; the
 runtime checks its hash and input shape:
 
 ```bash
-wget -O pipeline/vehicle/recognition/plate/models/plate_detector.onnx \
+wget -O src/vehicle/recognition/plate/models/plate_detector.onnx \
   'https://github.com/ankandrew/open-image-models/releases/download/assets/yolo-v9-t-640-license-plates-end2end.onnx'
 printf '%s  %s\n' \
   'c3c1026ca7d0585dd88084d68182dd897113712fa734ae1557ca70174440c076' \
-  'pipeline/vehicle/recognition/plate/models/plate_detector.onnx' | sha256sum -c -
+  'src/vehicle/recognition/plate/models/plate_detector.onnx' | sha256sum -c -
 ```
 
 ### Registration OCR and Arabic category OCR
@@ -547,14 +548,14 @@ Sources: [registration OCR](https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_
 and [Arabic category OCR](https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec/tree/main).
 
 ```bash
-mkdir -p pipeline/vehicle/recognition/plate/models/PP-OCRv6_medium_rec
+mkdir -p src/vehicle/recognition/plate/models/PP-OCRv6_medium_rec
 for model_file in inference.json inference.pdiparams inference.yml; do
-  wget -O "pipeline/vehicle/recognition/plate/models/PP-OCRv6_medium_rec/$model_file" \
+  wget -O "src/vehicle/recognition/plate/models/PP-OCRv6_medium_rec/$model_file" \
     "https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec/resolve/main/$model_file" || break
 done
 
 for model_file in inference.json inference.pdiparams inference.yml; do
-  wget -O "pipeline/vehicle/recognition/plate/license_plate_plugin/assets/models/arabic_PP-OCRv5_mobile_rec/$model_file" \
+  wget -O "src/vehicle/recognition/plate/license_plate_plugin/assets/models/arabic_PP-OCRv5_mobile_rec/$model_file" \
     "https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec/resolve/main/$model_file" || break
 done
 ```
@@ -575,23 +576,23 @@ Paste the approved download URL when prompted:
 
 ```bash
 read -r -p 'DINOv3 ViT-S/16 download URL: ' DINOV3_DOWNLOAD_URL
-wget -O pipeline/vehicle/recognition/plate/license_plate_plugin/assets/models/dinov3/dinov3_vits16_pretrain_lvd1689m-08c60483.pth \
+wget -O src/vehicle/recognition/plate/license_plate_plugin/assets/models/dinov3/dinov3_vits16_pretrain_lvd1689m-08c60483.pth \
   "$DINOV3_DOWNLOAD_URL"
 unset DINOV3_DOWNLOAD_URL
 printf '%s  %s\n' \
   '08c60483bc63c04f533611e34bf70b120eedb7240f469bc16e9e20bf344b941d' \
-  'pipeline/vehicle/recognition/plate/license_plate_plugin/assets/models/dinov3/dinov3_vits16_pretrain_lvd1689m-08c60483.pth' | sha256sum -c -
+  'src/vehicle/recognition/plate/license_plate_plugin/assets/models/dinov3/dinov3_vits16_pretrain_lvd1689m-08c60483.pth' | sha256sum -c -
 ```
 
 Keep the bundled source checkout at
-`pipeline/vehicle/recognition/plate/license_plate_plugin/assets/vendor/dinov3/`.
+`src/vehicle/recognition/plate/license_plate_plugin/assets/vendor/dinov3/`.
 If it is missing, restore the source revision recorded by the current reference
 index (run these commands only when that destination does not exist):
 
 ```bash
 git clone https://github.com/facebookresearch/dinov3.git \
-  pipeline/vehicle/recognition/plate/license_plate_plugin/assets/vendor/dinov3
-git -C pipeline/vehicle/recognition/plate/license_plate_plugin/assets/vendor/dinov3 \
+  src/vehicle/recognition/plate/license_plate_plugin/assets/vendor/dinov3
+git -C src/vehicle/recognition/plate/license_plate_plugin/assets/vendor/dinov3 \
   checkout 6876159a11b4df116f30f667f8c9888617df0751
 ```
 
@@ -610,12 +611,12 @@ For example, place the supplied assets into a local `model-backup/` directory,
 then copy them to the destinations below:
 
 ```bash
-cp model-backup/vehicle_yolo26.pt pipeline/vehicle/recognition/attributes/models/
-cp model-backup/tounes_word_detector.pt pipeline/vehicle/recognition/plate/models/
-mkdir -p pipeline/vehicle/recognition/plate/license_plate_plugin/assets/reference_index
+cp model-backup/vehicle_yolo26.pt src/vehicle/recognition/attributes/models/
+cp model-backup/tounes_word_detector.pt src/vehicle/recognition/plate/models/
+mkdir -p src/vehicle/recognition/plate/license_plate_plugin/assets/reference_index
 cp model-backup/reference_index/reference_r2.npz \
   model-backup/reference_index/reference_r2.json \
-  pipeline/vehicle/recognition/plate/license_plate_plugin/assets/reference_index/
+  src/vehicle/recognition/plate/license_plate_plugin/assets/reference_index/
 ```
 
 Keep `plate/license_plate_plugin/assets/references/manifest.json` with its matching
@@ -637,7 +638,7 @@ tounes_word_detector.pt f8956bd78992661bf5a88905f355b48168c0e5d643c3f7635795cfc2
 Inspect the resolved paths without loading models:
 
 ```bash
-(cd pipeline && python -B - <<'PY'
+(cd src && python -B - <<'PY'
 from vehicle.recognition.config import paths
 from vehicle.recognition.attributes.manufacturer.gguf_assets import resolve_gguf_assets
 for name, path in paths().items():
@@ -661,7 +662,7 @@ the same terminal where you activated `waycon` and exported `T1_REDIS_SERVER`
 and `T1_CONSOLE_PYTHON`:
 
 ```bash
-./pipeline/scripts/run_vehicle_console.sh
+./src/scripts/run_vehicle_console.sh
 ```
 
 Open the frontend URL printed by the launcher. Use `Ctrl+C` in the launcher
@@ -685,5 +686,5 @@ This project was developed by **Mohamed Mdhaffar** and **Mohamed Aziz Saoudi**.
 
 **Copyright © 2026 Mohamed Mdhaffar and Mohamed Aziz Saoudi. All rights reserved.**
 Reuse of the project's original contributions requires permission, subject to
-applicable law. See [LICENSE.md](LICENSE.md). Third-party libraries, model weights
+applicable law. See [LICENSE.md](docs/LICENSE.md). Third-party libraries, model weights
 and assets retain their own licenses; this notice does not replace them.
