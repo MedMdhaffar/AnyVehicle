@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="pipeline/frontend/public/any-vehicle-logo.svg" width="88" height="88" alt="Any Vehicle logo" />
+<img src="pipeline/frontend/public/any-vehicle-logo.png" width="320" height="320" alt="Any Vehicle logo" />
 
 # Any Vehicle · Waycon
 
@@ -14,14 +14,14 @@ From passing vehicles to searchable insights — one shared pipeline, five recog
 ![Redis](https://img.shields.io/badge/Messaging-Redis-DC382D?logo=redis&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/Storage-PostgreSQL-4169E1?logo=postgresql&logoColor=white)
 ![llama.cpp](https://img.shields.io/badge/Local_VLM-llama.cpp-7C3AED)
-![Reported GPU memory](https://img.shields.io/badge/Reported_GPU_memory-under_2_GB-0EA5E9)
+![Observed GPU memory](https://img.shields.io/badge/Observed_GPU_memory-2092_MiB-0EA5E9)
 ![License](https://img.shields.io/badge/License-All_rights_reserved-475569)
 
 Recorded video · RTSP cameras · Plate recognition · Vehicle attributes
 
 **Developed by Mohamed Mdhaffar and Mohamed Aziz Saoudi.**
 
-[Architecture](#system-architecture) · [Evaluation](#evaluation-highlights) ·
+[Architecture](#system-architecture) · [Database schema](#database-schema) · [Evaluation](#evaluation-highlights) ·
 [Setup](#1-set-up-redis) · [Models](#3-download-and-place-recognition-models) ·
 [Technical report](waycon_pipeline_technical_report.md) · [License](LICENSE.md)
 
@@ -39,22 +39,19 @@ results for review and delivery to PostgreSQL.
 | Capability | Output |
 |---|---|
 | Vehicle detection and tracking | Vehicle identities and frame-associated observations |
-| License plate recognition | Plate category and validated registration number, or an explicit unresolved outcome |
+| License plate recognition | Plate category and validated registration number |
 | Local LFM recognition | Manufacturer, exterior colour and vehicle body type |
 | Evidence and evaluation | Selected crops, previews, manual reviews and CSV exports |
 | Delivery and operations | Redis handoffs, database delivery state and controlled Stop |
 
 ## See it in action
 
-> **Demo video coming soon.** Watch Any Vehicle turn video into vehicle tracks,
-> plate readings and vehicle attributes in one workspace.
+The first **10 seconds** of the supplied annotated analysis, playing in a
+continuous loop:
 
-<!-- Replace this placeholder with your video URL when ready.
-For GitHub, upload the video to a GitHub issue or pull request, then paste its
-generated attachment URL here to display an inline video.
+![Any Vehicle annotated analysis — first 10 seconds, looping](docs/media/any-vehicle-demo.gif)
 
-VIDEO_URL_HERE
--->
+This looping GIF shows the first 10 seconds at 800 pixels wide and 10 fps.
 
 ## More intelligence. Less GPU memory.
 
@@ -65,12 +62,20 @@ workspace, with selected image evidence behind the results.
 - **Local vision-language inference with llama.cpp.** LFM2.5-VL-450M runs through
   the CUDA-enabled `llama-cpp-python` binding, using a GGUF model and its vision
   projector. One shared LFM inference provides manufacturer, colour and body type.
-- **Under 2 GB of GPU memory.** A compact GPU
-  footprint makes efficient local deployment a key project highlight.
+- **About 2 GB of GPU memory in the captured analysis.** The supplied resource
+  monitor shows **2,092 MiB (approximately 2.04 GiB)** for the displayed worker
+  process, supporting the project’s compact GPU-footprint positioning.
 - **A complete workflow in one console.** Recorded video and RTSP input,
   recognition, evidence review, CSV export and PostgreSQL delivery work through
   the same pipeline
 
+### GPU resource snapshot during analysis
+
+![GPU resource monitor captured during analysis](GPU%20profile.png)
+
+The supplied monitor capture shows the displayed analysis process using
+**2,092 MiB of GPU memory**, with the visible history also reporting a maximum
+of **2,092 MiB**.
 ## System architecture
 
 ![Waycon vehicle analytics architecture](architecture.png)
@@ -94,7 +99,7 @@ responsibilities.*
    separate CPU delivery process validates rows, resolves registrations and
    commits vehicle and recognition facts to PostgreSQL before acknowledging
    successful Redis deliveries. The current fixture path provisions isolated
-   PostgreSQL databases; this does not establish production deployment approval.
+   PostgreSQL databases;.
 5. **Console and review.** React calls Django over HTTP for status, previews,
    crops, controls and evaluation. The current UI polls the API; it does not
    connect directly to PostgreSQL. Local SQLite stores hold evaluation/review
@@ -114,6 +119,102 @@ The report describes the checkout inspected on **25 November 2026**, before the
 subsequent workspace relocation and asset-path cleanup; its old filesystem paths
 are historical references. Use the setup/model paths in this README for this
 workspace.
+
+## Database schema
+
+DB1 uses a PostgreSQL star schema for vehicle tracks, plate readings, colour and
+manufacturer/model recognition. The detailed diagram below is exported directly
+from the supplied [Vehicle Star Schema HTML](pipeline/db1_contract/Vehicle%20Star%20Schema%20%281%29.html),
+including all **16 tables**, column types, primary/foreign/unique keys, nullable
+fields and composite-key relationships.
+
+[![Detailed Waycon vehicle database schema: 16 tables with columns, types, keys and relationships](docs/media/vehicle-database-schema.png)](docs/media/vehicle-database-schema.png)
+
+**Open at full size:** [High-resolution PNG](docs/media/vehicle-database-schema.png)
+· [Zoomable SVG](docs/media/vehicle-database-schema.svg)
+· [Interactive HTML](pipeline/db1_contract/Vehicle%20Star%20Schema%20%281%29.html)
+
+The preview is **5,342 × 2,237 pixels**; open it to read the small column labels.
+The SVG stays sharp when zoomed. Download/open the HTML in a browser for its
+interactive relationship highlighting.
+
+- **Teal tables:** shared and vehicle-specific dimensions, including runs,
+  cameras, models, media references and recognition vocabularies.
+- **Purple tables:** vehicle, plate, colour and manufacturer recognition facts.
+- **PK / FK / UQ:** primary key, foreign key and unique constraint. `null` marks
+  nullable fields; brackets identify columns belonging to a composite foreign key.
+- **Relationship lines:** show parent/child cardinality; dashed purple links
+  connect recognition results to the vehicle track using its run/track identity.
+
+This is a static export of the supplied HTML, checked to contain the same 16
+table names as the development DDL. It does not include the separate
+`db1_delivery` bookkeeping tables. The schema definitions are in
+[`01_shared.sql`](pipeline/db1_contract/01_shared.sql) and
+[`02_vehicle.sql`](pipeline/db1_contract/02_vehicle.sql); setup and ownership rules
+are in the [DB1 contract README](pipeline/db1_contract/README.md).
+
+### Shared dimensions and media
+
+The platform owns these tables; the vehicle service references their keys.
+
+| Table | Primary key | Purpose and main fields |
+|---|---|---|
+| `dim_org` | `org_id` (`uuid`) | Organization: `name` |
+| `dim_lane` | `lane_key` (`smallint`) | Processing lane: `name`, `service`; vehicle processing uses the `vehicle` lane |
+| `dim_camera` | `camera_key` (`bigint`) | Versioned camera: `camera_id`, `org_id`, `name`, `site`, `stream`, `timezone`, `valid_from`, `valid_to`; null `valid_to` means current |
+| `dim_model` | `model_key` (`bigint`) | Versioned ML model: `model_name`, `version`, `task`, `registered_at` |
+| `dim_run` | `run_key` (`bigint`) | One pipeline start for one lane and camera: `run_id`, `org_id`, `lane_key`, `camera_key`, optional detector `model_key`, `service_version`, `source_kind`, `source_media_key`, `started_at`, `ended_at`, `end_reason` |
+| `dim_date` | `date_key` (`int`, `yyyymmdd`) | Calendar attributes: `date`, `day_of_week`, `iso_week`, `month`, `quarter`, `year`, `is_weekend`, `is_holiday` |
+| `dim_class` | `class_key` (`smallint`) | Detector class: `name`, `class_group`; vehicle types use `class_group = 'vehicle'` |
+| `media_object` | `media_key` (`bigint`) | Object-storage registry: `org_id`, optional `run_key` and `camera_key`, `ts`, `kind`, `bucket`, `object_key`, `content_type`, `bytes`, `width`, `height`, `sha256` |
+
+A run's `source_kind` is `stream` or `file`; `source_media_key` references an input
+clip for file runs. Null `ended_at` means the run is still active.
+
+### Vehicle dimensions
+
+| Table | Primary key | Fields and relationships |
+|---|---|---|
+| `dim_plate_category` | `plate_category_key` (`smallint`) | Plate category `name` |
+| `dim_colour` | `colour_key` (`smallint`) | Colour `name` |
+| `dim_manufacturer` | `manufacturer_key` (`int`) | Manufacturer `name` |
+| `dim_vehicle_model` | `vehicle_model_key` (`int`) | Vehicle model `name`, `manufacturer_key` → `dim_manufacturer`; unique pair `(vehicle_model_key, manufacturer_key)` |
+
+### Fact tables
+
+Every fact has the standard columns `org_id` (`uuid`), `run_key` (`bigint`),
+`camera_key` (`bigint`), `date_key` (`int`), `ts` (`timestamptz`) and a unique
+`uid` (`uuid`), plus the fields below. All four primary keys are `bigint`.
+
+| Table | Primary key | Row meaning and additional fields |
+|---|---|---|
+| `fact_vehicle` | `vehicle_id` | One vehicle track: `track_id`, `first_ts`, `last_ts`, `class_key`, `class_conf`, `frames_observed`, optional `best_media_key` |
+| `fact_plate_read` | `plate_read_id` | One plate recognition: `track_id`, `model_key`, `outcome`, `plate_text`, `plate_category_key`, `conf`, `attempts`, `crop_media_key`, `crop_score` |
+| `fact_vehicle_colour` | `colour_read_id` | One colour recognition: `track_id`, `model_key`, optional `colour_key`, `conf`, `state`, `samples` |
+| `fact_vehicle_make` | `make_read_id` | One manufacturer/model recognition: `track_id`, `model_key`, optional `manufacturer_key` and `vehicle_model_key`, `manufacturer_conf`, `vehicle_model_conf`, `observations` |
+
+The schema's main integrity rules are:
+
+- **Run consistency:** every fact's composite foreign key
+  `(run_key, org_id, camera_key)` references `dim_run`, keeping its organization
+  and camera consistent with the run.
+- **Vehicle identity:** `(run_key, track_id)` is unique in `fact_vehicle` and
+  links plate, colour and make recognitions to their vehicle track.
+- **Retry safety:** each fact's unique `uid` supports idempotent inserts.
+- **Time:** timestamps are absolute `timestamptz` values. The development
+  contract sets `fact_vehicle.ts = first_ts` and derives `date_key` from the
+  camera's local date, using `dim_camera.timezone`.
+- **Recognition provenance:** `model_key` records the ML model that produced a
+  recognition; `vehicle_model_key` identifies the car model.
+- **Plate outcomes:** `outcome` is `read`, `unreadable` or `no_plate`. Failed reads
+  remain rows; their text, category, confidence and crop fields may be null.
+  `plate_text` is personal data with its own retention and access requirements.
+- **Manufacturer/model consistency:** a manufacturer may be known without a car
+  model. A car model requires its manufacturer, and the composite foreign key
+  `(vehicle_model_key, manufacturer_key)` prevents mismatched pairs.
+- **Media references:** the DB1 schema stores images in MinIO/S3 and records
+  `(bucket, object_key)` in `media_object`. Facts reference media keys; database
+  media references are not URLs or local paths.
 
 ## Evaluation highlights
 
@@ -160,6 +261,55 @@ checkout or proof of accuracy changes from later fixes. Read the
 before drawing deployment conclusions.
 
 ---
+
+## Plate-category precision, recall and F1
+
+Open **Evaluation & review** and select a run (and optionally a model). The
+four-class report covers `shorta`, `nt`, `tunis` and `idara`, with per-category
+precision, recall, F1, support and TP/FP/FN counts. It also shows macro, weighted
+and micro averages and a confusion matrix with **actual categories in rows**
+and **predicted categories in columns**.
+
+- For a **TRUE** review, the prediction supplies the ground-truth category.
+- For a **FALSE** review, select the actual category before saving. It must
+  differ from the prediction. Other prediction domains keep their existing review
+  behavior.
+- Unclear/unreviewed predictions and legacy reviews with missing, unsupported or
+  contradictory labels are excluded and counted by reason. Existing review
+  history and immutable predictions are preserved.
+- Only final known category predictions enter this report. Attempts, missing
+  plates and unknown outcomes do not enter the denominator, so the displayed
+  recall is classification recall on the labeled subset, not detection recall.
+
+Use **Download CSV · TRUE + FALSE** for the usual prediction export. It preserves
+those reviewed rows and appends:
+
+| New column | Meaning |
+|---|---|
+| `ground_truth_label` | Canonical actual category for a usable plate-category review |
+| `category_metric_status` | `included` or the reason the review was excluded |
+| `category_metric_class` | Canonical predicted class to which the aggregate scores refer |
+| `category_precision`, `category_recall`, `category_f1` | Scores for that class across the selected run/model export |
+| `category_support` | Number of included ground-truth examples of that class |
+
+These fields are blank for other domains; scores remain blank for excluded
+category reviews. For plotting, filter to `domain == plate_category` and
+`category_metric_status == included`, then compare `ground_truth_label` with
+`category_metric_class`.
+
+Use **Download category metrics CSV** for a compact, four-row export. Each row is
+one actual category and includes TP, FP, FN, TN, support, predicted count,
+precision, recall, F1, aggregate averages and exclusion counts. Columns
+`predicted_shorta`, `predicted_nt`, `predicted_tunis` and `predicted_idara` contain
+that row of the confusion matrix, ready for a heatmap.
+
+The HTTP download is
+`/api/t1/evaluation/runs/<run_id>/plate-category.csv`; the optional `model` query
+parameter applies the same filter as the evaluation page. All exported scores
+are fractions from 0 to 1. A zero denominator produces 0; support/prediction
+counts distinguish missing classes from observed errors. Macro averages always
+include all four classes. Recompute from labeled prediction rows when combining
+runs; do not average or sum the repeated per-class scores in the main CSV.
 
 ## Setup and usage
 

@@ -12,6 +12,18 @@ const endpoint = (path) => `${API}/api/t1/runs/${path}`;
 const label = (value) => value ? value.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "Unknown";
 const deliveryLabel = { not_configured: "Not configured", not_attempted: "Not attempted", acknowledged: "Acknowledged", committed: "Committed", no_deliveries: "No deliveries", pending: "Pending", disabled: "Disabled" };
 
+const iconPaths = {
+  vehicle: ["M5 10l2-5h10l2 5", "M4 10h16v8H4z", "M7 18v2m10-2v2M7 13h2m6 0h2"],
+  review: ["M8 3H5v18h14V3h-3", "M9 2h6v4H9z", "M8 13l3 3 5-6"],
+  plate: ["M3 6h18v12H3z", "M6 10h2m2 0h2m2 0h4M6 14h12"],
+  clock: ["M12 8v5l3 2", "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18"],
+  upload: ["M12 16V4m-5 5 5-5 5 5", "M4 16v4h16v-4"],
+};
+
+function Icon({ name, className = "" }) {
+  return <svg className={`ui-icon ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{iconPaths[name].map((path, index) => <path key={index} d={path} />)}</svg>;
+}
+
 function Brand({ result, deliveryReason }) {
   const name = brandName(result);
   return <div className="brand-result"><strong>{name}</strong>{deliveryReason === "catalogue_unmapped" && <small>No approved DB1 mapping · review available</small>}{deliveryReason === "mapped" && <small>DB1 catalogue matched</small>}</div>;
@@ -53,6 +65,11 @@ function App() {
   const [runs, setRuns] = useState([]);
   const [observedAt, setObservedAt] = useState(() => Date.now());
   const [selected, setSelected] = useState("");
+
+
+
+
+  
   const [backend, setBackend] = useState("checking");
   const [stack, setStack] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -151,17 +168,17 @@ function App() {
   const running = holdsActiveSlot(run);
   const cleanup = cleanupLabel(run);
   return <div className="console-shell">
-    <aside className="sidebar"><a className="wordmark" href="#main"><img className="brand-logo" src="/any-vehicle-logo.svg" alt="" /><span>Any Vehicle<small>VEHICLE INTELLIGENCE</small></span></a>
-      <div className="workspace-label">YOUR WORKSPACE</div><button className={`nav-item ${view === "console" ? "active" : ""}`} onClick={() => setView("console")}><span>▤</span> Vehicle Console</button><button className={`nav-item ${view === "evaluation" ? "active" : ""}`} onClick={() => setView("evaluation")}><span>✓</span> Evaluation / Review</button>
-      <div className="sidebar-note"><span className="sidebar-note-label">A CLEARER PICTURE</span><p>From a passing vehicle<br />to meaningful intelligence.</p><div className="sidebar-note-lines" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></div></div>
+    <aside className="sidebar"><a className="wordmark" href="#main"><img className="sidebar-logo" src="/any-vehicle-favicon.png" alt="" /><span>Any Vehicle<small>VEHICLE INTELLIGENCE</small></span></a>
+      <div className="workspace-label">YOUR WORKSPACE</div><button className={`nav-item ${view === "console" ? "active" : ""}`} onClick={() => setView("console")}><Icon name="vehicle" /> Vehicle Console</button><button className={`nav-item ${view === "evaluation" ? "active" : ""}`} onClick={() => setView("evaluation")}><Icon name="review" /> Evaluation / Review</button>
+      <div className="sidebar-note"><span className="sidebar-note-label">INTELLIGENCE IN MOTION</span><p>One source.<br /><strong>A clearer picture.</strong></p><div className="sidebar-flow"><span>Capture</span><i aria-hidden="true">→</i><span>Recognize</span><i aria-hidden="true">→</i><span>Review</span></div></div>
       <div className="backend-state"><span className={`signal-dot ${backend}`} /><span>Backend {backend}</span><small>Local processing</small></div>
     </aside>
-    <main id="main"><header className="page-header"><div><div className="eyebrow">VEHICLE INTELLIGENCE, IN FOCUS</div><h1>Any Vehicle<span>.</span></h1><p>Every frame tells a story. Bring yours into focus.</p></div><div className="header-status"><span className="environment"><span className={`signal-dot ${backend}`} />{backend === "online" ? "Backend connected" : backend === "offline" ? "Backend offline" : "Connecting…"}</span><span className="header-caption">VIDEO ANALYTICS WORKSPACE</span></div></header>
+    <main id="main"><header className="page-header"><div className="header-copy"><div className="eyebrow"><span className="eyebrow-line" />YOUR VEHICLE INTELLIGENCE WORKSPACE</div><h1>Any Vehicle<span>.</span></h1><p>See the road. Recognize the details.</p><div className="header-capabilities"><span><Icon name="plate" />Plate recognition</span><span><Icon name="vehicle" />Vehicle attributes</span><span><Icon name="review" />Evidence & review</span></div><div className="header-status"><span className="environment"><span className={`signal-dot ${backend}`} />{backend === "online" ? "Backend connected" : backend === "offline" ? "Backend offline" : "Connecting…"}</span><span className="header-caption">RECORDED VIDEO & RTSP</span></div></div><div className="brand-feature"><div className="brand-feature-label"><span />VISION, IN FOCUS</div><img className="brand-logo" src="/any-vehicle-logo.png" alt="Any Vehicle vehicle and plate recognition emblem" /><div className="brand-feature-footer"><span>ANY VEHICLE</span><span>LOCAL INTELLIGENCE</span></div></div></header>
       {view === "evaluation" ? <Evaluation initialRunId={reviewRun} /> : <><div className={stack?.full_stack_ready ? "run-identity" : "error-banner"} role="status" aria-label="Stack readiness">{stack?.full_stack_ready ? "Full stack ready · PostgreSQL test database · Vehicle attribute delivery enabled" : (stack?.error || "Checking full stack readiness…")}</div>
-      <section className="insight-bar" aria-label="Selected run overview"><div><span className="insight-icon" aria-hidden="true">↗</span><div><span className="insight-label">VEHICLES</span><strong>{rows.length}<small>joined results</small></strong></div></div><div><span className="insight-icon" aria-hidden="true">▣</span><div><span className="insight-label">PLATE READS</span><strong>{rows.filter((row) => row.plate.status === "read").length}<small>accepted readings</small></strong></div></div><div><span className="insight-icon" aria-hidden="true">◷</span><div><span className="insight-label">FRAMES ANALYZED</span><strong>{(run?.analyzed_frames ?? run?.frames ?? 0).toLocaleString()}<small>selected run</small></strong></div></div><div className="insight-source"><span className="insight-label">INPUT SOURCE</span><strong>{run ? run.source_kind === "rtsp" ? "RTSP camera" : "Recorded video" : "Ready to connect"}</strong><span>{run ? label(run.status) : "Upload a video or connect a camera"}</span></div></section>
+      <section className="insight-bar" aria-label="Selected run overview"><div><span className="insight-icon"><Icon name="vehicle" /></span><div><span className="insight-label">VEHICLES</span><strong>{rows.length}<small>joined results</small></strong></div></div><div><span className="insight-icon"><Icon name="plate" /></span><div><span className="insight-label">PLATE READS</span><strong>{rows.filter((row) => row.plate.status === "read").length}<small>accepted readings</small></strong></div></div><div><span className="insight-icon"><Icon name="clock" /></span><div><span className="insight-label">FRAMES ANALYZED</span><strong>{(run?.analyzed_frames ?? run?.frames ?? 0).toLocaleString()}<small>selected run</small></strong></div></div><div className="insight-source"><span className="insight-label">INPUT SOURCE</span><strong>{run ? run.source_kind === "rtsp" ? "RTSP camera" : "Recorded video" : "Ready to connect"}</strong><span>{run ? label(run.status) : "Upload a video or connect a camera"}</span></div></section>
       <div className="console-layout"><section className="panel source-panel"><div className="panel-title"><span className="step">01</span><h2>Input & controls</h2></div>
         <form onSubmit={start}><div className="source-tabs" role="tablist" aria-label="Input source"><button type="button" role="tab" aria-selected={kind === "mp4"} className={kind === "mp4" ? "selected" : ""} disabled={!!active} onClick={() => setKind("mp4")}>Upload Video</button><button type="button" role="tab" aria-selected={kind === "rtsp"} className={kind === "rtsp" ? "selected" : ""} disabled={!!active} onClick={() => setKind("rtsp")}>RTSP camera</button></div>
-          {kind === "mp4" ? <div className="upload-video"><label className="file-picker"><span className="file-symbol">↥</span><strong>{file?.name || "Choose a video"}</strong><span>{file ? `${(file.size / 1048576).toFixed(1)} MB` : "MP4, MOV, AVI, MKV, WebM · Server decoder validates contents"}</span><input aria-label="Video file" type="file" accept="video/*,.mp4,.mov,.avi,.mkv,.webm,.m4v,.mpeg,.mpg,.ts,.mts,.wmv,.flv,.3gp" disabled={uploading} onChange={(e) => { setFile(e.target.files[0] || null); setUploaded(null); setUploadState(""); setUploadPercent(0); }} /></label>
+          {kind === "mp4" ? <div className="upload-video"><label className="file-picker"><span className="file-symbol"><Icon name="upload" /></span><strong>{file?.name || "Choose a video"}</strong><span>{file ? `${(file.size / 1048576).toFixed(1)} MB` : "MP4, MOV, AVI, MKV, WebM · Server decoder validates contents"}</span><input aria-label="Video file" type="file" accept="video/*,.mp4,.mov,.avi,.mkv,.webm,.m4v,.mpeg,.mpg,.ts,.mts,.wmv,.flv,.3gp" disabled={uploading} onChange={(e) => { setFile(e.target.files[0] || null); setUploaded(null); setUploadState(""); setUploadPercent(0); }} /></label>
             <button type="button" className="upload-button" onClick={uploadVideo} disabled={!file || uploading}>{uploading ? "Uploading / validating…" : "Upload Video"}</button>
             <label>Or use a video already on the server<input aria-label="Server video path" type="text" placeholder="/home/intern/part-time/videos/example.mp4" value={videoPath} disabled={uploading || busy || !!active} onChange={(e) => setVideoPath(e.target.value)} /></label>
             {videoPath.trim() && <p className="bounded-note">Start Analysis reads this server file directly. Keep it available and unchanged until the run finishes.</p>}

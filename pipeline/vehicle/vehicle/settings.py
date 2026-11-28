@@ -14,8 +14,10 @@ import os
 from pathlib import Path
 import sys
 
+from dotenv import load_dotenv
+
 # Local console defaults, inherited by run workers.
-os.environ.setdefault('T1_CONSOLE_PYTHON', sys.executable)
+load_dotenv()
 os.environ.setdefault('T1_CONSOLE_DEVICE', 'cuda:0')
 os.environ.setdefault('T1_CONSOLE_DB1', 'console-only')
 
@@ -32,9 +34,11 @@ SECRET_KEY = 'django-insecure-@93$*l60#yytwr6$gv9m1k65zvew&%s-x^#ks0_l)schxg9(&g
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
+FRONTEND_URL = os.getenv('URL')
+FRONTEND_URL_LOCAL = os.getenv('FRONTEND_URL_LOCAL')
 CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
+    FRONTEND_URL, 
+    FRONTEND_URL_LOCAL
 ]
 
 ALLOWED_HOSTS = []

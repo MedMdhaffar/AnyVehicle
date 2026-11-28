@@ -13,6 +13,8 @@ import sqlite3
 import statistics
 from uuid import uuid5, NAMESPACE_URL
 
+from .plate_category_metrics import canonical_category, category_review, plate_category_metrics
+
 VERDICTS = ('UNREVIEWED', 'TRUE', 'FALSE', 'NOT CLEAR')
 DOMAINS = ('manufacturer', 'plate', 'plate_category', 'type', 'colour')
 INSPECTIONS = ('UNINSPECTED', 'INSPECTED', 'NEEDS_ATTENTION')
@@ -82,6 +84,7 @@ def metrics(records, calls):
         pending=len({r['lifetime_id'] for r in lifetimes}-set(identities)),
         balanced=len(lifetimes)==len(terminals) and len(set(identities))==len(terminals))
     return dict(domains=domains, stages=stages,total_model_calls=len(model_calls),
+        plate_category=plate_category_metrics(records),
         manufacturer_completeness=completeness,
         model_failures=sum(c['outcome']=='failed' for c in model_calls+request_outcomes),
         model_timeouts=sum(c['outcome']=='timed_out' for c in model_calls+request_outcomes),
@@ -166,7 +169,13 @@ class EvaluationStore:
             db.execute('BEGIN IMMEDIATE')
             payload=db.execute('SELECT payload FROM evidence WHERE id=?',(identity,)).fetchone()
             if payload is None:raise FileNotFoundError('missing_prediction')
-            if not reviewable_record(json.loads(payload[0])):raise ValueError('inspection_only')
+            record=json.loads(payload[0])
+            if not reviewable_record(record):raise ValueError('inspection_only')
+            if record['domain']=='plate_category' and verdict=='FALSE':
+                actual=canonical_category(corrected)
+                if actual is None or actual==canonical_category(record.get('predicted_label')):
+                    raise ValueError('invalid_plate_category_correction')
+                corrected=actual
             old=db.execute('SELECT verdict,revision FROM reviews WHERE id=?',(identity,)).fetchone()
             if old is None:raise FileNotFoundError('missing_prediction')
             if old[1]!=revision:raise ReviewConflict('review_changed_refresh_required')
@@ -259,13 +268,22 @@ def public_records(store, run_id):
 def export_csv(records):
     columns=['run_id','source_id','camera_id','lifetime_id','track_id','frame_index','source_frame_index','video_timestamp','domain','predicted_label','correct_label',
         'review_verdict','is_correct','inference_time_ms','quality_time_ms','model_version',
-        'quality_policy_version','crop_reference']
+        'quality_policy_version','crop_reference', 'ground_truth_label', 'category_metric_status',
+        'category_metric_class', 'category_precision', 'category_recall', 'category_f1', 'category_support']
+    category_scores=plate_category_metrics(records)
     output=io.StringIO(newline='');writer=csv.DictWriter(output,fieldnames=columns);writer.writeheader()
     for record in records:
         review=record['review']
         if not prediction_record(record) or review['verdict'] not in {'TRUE','FALSE'}:continue
         row={key:record.get(key) for key in columns}
         row.update(correct_label=review['correct_label'],review_verdict=review['verdict'],is_correct=review['verdict']=='TRUE')
+        if record['domain']=='plate_category':
+            actual,predicted,status=category_review(record)
+            row.update(ground_truth_label=actual,category_metric_status=status)
+            if status=='included':
+                scores=category_scores['classes'][predicted]
+                row.update(category_metric_class=predicted, category_precision=scores['precision'],
+                    category_recall=scores['recall'],category_f1=scores['f1'],category_support=scores['support'])
         # Preserve CSV structure and prevent spreadsheet formula execution.
         for key,value in row.items():
             if isinstance(value,str) and value.lstrip().startswith(('=','+','-','@','\t','\r')):row[key]="'"+value

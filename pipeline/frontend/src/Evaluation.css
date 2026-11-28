@@ -49,3 +49,14 @@
 .image-inspector img { max-width: 100%; max-height: 90vh; object-fit: contain; }
 .image-inspector > button { position: fixed; top: 18px; right: 24px; padding: 12px 18px; background: white; color: #18375e; border: 0; border-radius: 8px; cursor: pointer; }
 @media (max-width: 700px) { .evaluation-heading { display: grid; } .evaluation-grid { grid-template-columns: 1fr; } .evaluation-toolbar select { max-width: 100%; } }
+
+.category-metrics { margin-top: 22px; padding: 22px; }
+.category-metrics-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
+.category-metrics h3 { margin: 8px 0; font-size: 22px; letter-spacing: -.5px; }
+.category-metrics p { font-size: 12px; }
+.category-metrics caption { text-align: left; padding: 14px 0; font-size: 12px; color: var(--muted); }
+.category-metrics .category-exclusions { color: #946419; background: #fff8e8; padding: 12px; border-radius: 8px; }
+.category-confusion { margin-top: 16px; }
+.category-confusion table { min-width: 450px; }
+.category-confusion td { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.category-confusion th:not(:first-child) { text-align: center; }

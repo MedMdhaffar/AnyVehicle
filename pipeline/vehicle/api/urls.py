@@ -14,6 +14,7 @@ urlpatterns = [
     path('t1/evaluation/runs/<str:run_id>/records/<str:evidence_id>/inspect/',evaluation_views.inspect),
     path('t1/evaluation/runs/<str:run_id>/images/<str:image_name>/',evaluation_views.image),
     path('t1/evaluation/runs/<str:run_id>/download.csv',evaluation_views.download),
+    path('t1/evaluation/runs/<str:run_id>/plate-category.csv',evaluation_views.category_download),
     path('t1/evaluation/runs/<str:run_id>/audit/',evaluation_views.history),
     path("t1/stack/", console_views.stack_status, name="t1-stack"),
     path("health/", health, name="health"),

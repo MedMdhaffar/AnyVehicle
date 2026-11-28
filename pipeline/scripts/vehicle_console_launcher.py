@@ -13,10 +13,19 @@ import threading
 import time
 from urllib.request import urlopen, Request
 
+
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-URL = 'http://127.0.0.1:5173/'
-API = 'http://127.0.0.1:8002/'
+
+
+from dotenv import load_dotenv 
+
+load_dotenv() 
+
+URL = os.getenv("URL")
+API = os.getenv("API")
+
 
 
 def tell(message):
@@ -95,18 +104,10 @@ def main(argv=None):
     from vehicle.common.console_stack import configure, identity
     from vehicle.common.console_runs import atomic_json
     configure(load_dsn=False)
-    selected=os.environ.get('T1_CONSOLE_PYTHON')
-    if selected:
-        selected=shutil.which(selected) or str(Path(selected).expanduser())
-        if os.path.abspath(selected)!=os.path.abspath(sys.executable):
-            if not os.access(selected,os.X_OK):raise RuntimeError('Configured T1_CONSOLE_PYTHON is not executable: '+selected)
-            os.execve(selected,[selected,'-B',__file__,*(sys.argv[1:] if argv is None else argv)],os.environ)
-    api_port=int(os.environ.get('WAYCON_API_PORT','8002'))
-    web_port=int(os.environ.get('WAYCON_WEB_PORT','5173'))
-    if not (1<=api_port<=65535 and 1<=web_port<=65535) or api_port==web_port:
-        raise RuntimeError('WAYCON_API_PORT and WAYCON_WEB_PORT must be different valid ports.')
-    URL=f'http://127.0.0.1:{web_port}/';API=f'http://127.0.0.1:{api_port}/'
+
+    
     os.environ['WAYCON_API_PROXY']=API.rstrip('/')
+    
     os.environ.update(T1_CONSOLE_DB1='console-only' if args.console_only else 'fixture',
                       PYTHONDONTWRITEBYTECODE='1',
                       YOLO_OFFLINE='true', YOLO_AUTOINSTALL='false', COLOR_AGENT_ENABLED='false',
