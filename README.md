@@ -686,5 +686,5 @@ This project was developed by **Mohamed Mdhaffar** and **Mohamed Aziz Saoudi**.
 
 **Copyright © 2026 Mohamed Mdhaffar and Mohamed Aziz Saoudi. All rights reserved.**
 Reuse of the project's original contributions requires permission, subject to
-applicable law. See [LICENSE.md](docs/LICENSE.md). Third-party libraries, model weights
+applicable law. See [LICENSE.md](LICENSE.md). Third-party libraries, model weights
 and assets retain their own licenses; this notice does not replace them.
