@@ -78,9 +78,11 @@ The supplied monitor capture shows the displayed analysis process using
 of **2,092 MiB**.
 ## System architecture
 
-![Waycon vehicle analytics architecture](docs/architecture.png)
+[![Waycon vehicle analytics architecture — scalable vector diagram](docs/architecture.svg)](docs/architecture.svg)
 
-*Architecture supplied by the project team. The diagram presents the engine,
+[Open the zoomable SVG](docs/architecture.svg) · [Original PNG](docs/architecture.png)
+
+*Vector redraw of the architecture supplied by the project team. The diagram presents the engine,
 Redis, logical recognition services, PostgreSQL and frontend as the main
 responsibilities.*
 
