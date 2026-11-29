@@ -2,7 +2,7 @@
 
 <img src="src/frontend/public/any-vehicle-logo.png" width="320" height="320" alt="Any Vehicle logo" />
 
-# Any Vehicle · Waycon
+# Any Vehicle
 
 **Big-picture vehicle intelligence. Small GPU footprint.**
 
