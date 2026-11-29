@@ -34,7 +34,7 @@ SECRET_KEY = 'django-insecure-@93$*l60#yytwr6$gv9m1k65zvew&%s-x^#ks0_l)schxg9(&g
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-FRONTEND_URL = os.getenv('URL')
+FRONTEND_URL = os.getenv('FRONTEND_URL')
 FRONTEND_URL_LOCAL = os.getenv('FRONTEND_URL_LOCAL')
 CORS_ALLOWED_ORIGINS = [
     FRONTEND_URL, 
