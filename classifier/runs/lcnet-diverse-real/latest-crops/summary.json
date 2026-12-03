@@ -1,0 +1,31 @@
+{
+  "checkpoint": "/home/intern/part-time/waycon-main/classifier/runs/lcnet-diverse-real/best.pt",
+  "checkpoint_epoch": 3,
+  "checkpoint_sha256": "329ed62111c620f07214fa200711914a7c92dda605bb33c19ecc201c97c02a82",
+  "crops": "/home/intern/part-time/waycon-main/src/vehicle/media/t1-console/08c33301-0c4b-4aaf-97c2-a89aac039b27/crops",
+  "count": 121,
+  "device": "cpu",
+  "temperature": 1.0,
+  "threshold": 0.6,
+  "predicted_counts": {
+    "normal": 112,
+    "rental": 1,
+    "rs_fcr": 3,
+    "official": 4,
+    "police": 1
+  },
+  "accepted_counts": {
+    "normal": 108,
+    "rs_fcr": 2,
+    "official": 2
+  },
+  "below_threshold": 9,
+  "old_predictions_matched_by_pixels": 121,
+  "disagreements_with_old": 28,
+  "category_review_verdicts": {
+    "UNREVIEWED": 124
+  },
+  "accuracy": null,
+  "note": "No human ground truth supplied; previous model predictions are not ground truth. Threshold 0.6 is provisional, not calibrated on real crops. Timing includes image loading, preprocessing, inference and pixel matching, excludes model loading.",
+  "processing_seconds": 0.3131835823878646
+}

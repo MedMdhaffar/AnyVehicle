@@ -37,7 +37,6 @@ def decode_latest(camera_path, fingerprint, generation, channel, memory_name, bo
         if not capture.isOpened():raise InputFault('rtsp_open_failed')
         fps = capture.get(cv2.CAP_PROP_FPS)
         channel.send((generation,'opened',dict(fps=fps,decoder=dict(backend='FFMPEG',transport=bounds.transport))))
-        last_preview = 0
         while not halt.is_set():
             ok, pixels = capture.read()
             if not ok:raise InputFault('rtsp_disconnected')
@@ -58,16 +57,8 @@ def decode_latest(camera_path, fingerprint, generation, channel, memory_name, bo
                     np.ndarray(pixels.shape,dtype=np.uint8,buffer=memory.buf)[:] = pixels
                     stats[3:10] = [1,index,pixels.shape[0],pixels.shape[1],utc,mono,
                                    int(pts*1000000) if math.isfinite(pts) else -1]
-            if mono-last_preview >= 250000000:
-                from ..console_runs import atomic_json
-                atomic_json(Path(directory)/'input-counts.json',dict(decoded_frames=stats[0],sampling_skips=stats[1],overload_drops=stats[2]))
-                small = cv2.resize(pixels,(min(960,pixels.shape[1]),max(1,int(pixels.shape[0]*min(960,pixels.shape[1])/pixels.shape[1]))))
-                ok, encoded = cv2.imencode('.jpg',small,[cv2.IMWRITE_JPEG_QUALITY,75])
-                if ok:
-                    path = Path(directory)/'live-preview.tmp'
-                    path.write_bytes(encoded.tobytes());path.chmod(0o600)
-                    path.replace(Path(directory)/'live-preview.jpg')
-                last_preview = mono
+            # Shared statistics are read by the producer. Optional JPEG/status
+            # writes are performed by its throttled preview/progress path.
     except BaseException as error:
         code = str(error) if isinstance(error, InputFault) else 'rtsp_decoder_failed'
         try:channel.send((generation,'error',code))

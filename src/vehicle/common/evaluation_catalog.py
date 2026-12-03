@@ -30,6 +30,8 @@ class EvaluationCatalog:
         runs=[]
         for directory in self.directories():
             try:
+                if (directory/'status.json').is_file() and self.legacy(directory).get('runtime_version') == 'waycon-inference-v4':
+                    continue
                 path=directory/'evaluation.sqlite3'
                 if path.is_file() and not path.is_symlink():
                     with sqlite3.connect(path.as_uri()+'?mode=ro',uri=True) as db:
@@ -58,6 +60,8 @@ class EvaluationCatalog:
     def open(self, run_id):
         if not re.fullmatch(r'[A-Za-z0-9_-]{1,100}',run_id):raise FileNotFoundError()
         for directory in self.directories():
+            if (directory/'status.json').is_file() and self.legacy(directory).get('runtime_version') == 'waycon-inference-v4':
+                continue
             path=directory/'evaluation.sqlite3'
             if path.is_file() and not path.is_symlink():
                 with sqlite3.connect(path.as_uri()+'?mode=ro',uri=True) as db:

@@ -82,52 +82,56 @@ def selected_plate_attempt(evidence):
     return max(accepted or pool, key=lambda a:(a['crop_quality'], -a['receipt']['frame_index']))
 
 
-def aggregate(evidence, codec):
+def aggregate(evidence, codec, *, domain="all"):
     """Reproduce final rows solely from original, settled scalar evidence."""
     life = unpack_life(evidence['life'])
     require(not life.quarantined and life.closure is not None, 'CLOCK_QUARANTINE', 'closed valid lifetime required')
     identity = VehicleIdentity.from_lifetime(life)
-    attributes = evidence['attributes']
-    successes = [a for a in attributes['recognition_evidence'] if 'result' in a]
-    selected = successes[-1] if successes else None
-    result = selected['result'] if selected else {}
-    if selected:
-        require(attributes['manufacturer']==result['manufacturer'] and attributes['color']==result['color']
-                and attributes.get('vlm_vehicle_type')==result['vehicle_type'],
-                'PAYLOAD_CONFLICT', 'attribute claims differ from the last successful attempt')
     facts, omissions = [], []
     def append(kind, receipt, fields):
         receipt_in_lifetime(receipt, life)
         uid = str(codec.identity_policy.row_uid(identity, kind))
         facts.append(dict(row_kind=kind, delivery=NaturalPolicy.delivery(kind, identity, receipt, fields, uid, codec.validation)))
-    for attempt in attributes['recognition_evidence']:
-        receipt_in_lifetime(unpack_receipt(attempt['receipt']), life)
-        require(attempt['frame_index']==attempt['receipt']['frame_index'],'RECEIPT_MISMATCH','attribute crop frame differs')
-    append('fact_vehicle', life.first_receipt, dict(
-        first_ts=life.first_receipt.utc.isoformat(), last_ts=life.last_receipt.utc.isoformat(),
-        **{'class': dict(name=result.get('vehicle_type','unknown'), class_group='vehicle')},
-        class_conf=None, frames_observed=life.frames_observed, best_media=None))
-    if selected:
-        receipt = unpack_receipt(selected['receipt'])
-        model = evidence['models']['attributes']
-        colour = result['color'] if result['color'] != 'unknown' else None
-        append('fact_vehicle_colour', receipt, dict(model=model, colour=colour, conf=None,
-            state='decided' if colour else 'undecided', samples=len(successes),
-            support=dict(ts=receipt.utc.isoformat(), source='local_vlm')))
-        from .recognition_manufacturers import POLICY, manufacturer_name
-        policy = evidence.get('manufacturer_policy')
-        require(policy in (None, POLICY), 'UNKNOWN_MANUFACTURER_POLICY', 'unsupported manufacturer naming policy')
-        if policy == POLICY:
-            maker = manufacturer_name(result['manufacturer'])
+    if domain not in ("all","plate","attributes"): raise ValueError("unknown aggregation domain")
+    if domain != "plate":
+        attributes = evidence['attributes']
+        successes = [a for a in attributes['recognition_evidence'] if 'result' in a]
+        selected = successes[-1] if successes else None
+        result = selected['result'] if selected else {}
+        if selected:
+            require(attributes['manufacturer']==result['manufacturer'] and attributes['color']==result['color']
+                    and attributes.get('vlm_vehicle_type')==result['vehicle_type'],
+                    'PAYLOAD_CONFLICT', 'attribute claims differ from the last successful attempt')
+        for attempt in attributes['recognition_evidence']:
+            receipt_in_lifetime(unpack_receipt(attempt['receipt']), life)
+            require(attempt['frame_index']==attempt['receipt']['frame_index'],'RECEIPT_MISMATCH','attribute crop frame differs')
+        append('fact_vehicle', life.first_receipt, dict(
+            first_ts=life.first_receipt.utc.isoformat(), last_ts=life.last_receipt.utc.isoformat(),
+            **{'class': dict(name=result.get('vehicle_type','unknown'), class_group='vehicle')},
+            class_conf=None, frames_observed=life.frames_observed, best_media=None))
+        if selected:
+            receipt = unpack_receipt(selected['receipt'])
+            model = evidence['models']['attributes']
+            colour = result['color'] if result['color'] != 'unknown' else None
+            append('fact_vehicle_colour', receipt, dict(model=model, colour=colour, conf=None,
+                state='decided' if colour else 'undecided', samples=len(successes),
+                support=dict(ts=receipt.utc.isoformat(), source='local_vlm')))
+            from .recognition_manufacturers import POLICY, manufacturer_name
+            policy = evidence.get('manufacturer_policy')
+            require(policy in (None, POLICY), 'UNKNOWN_MANUFACTURER_POLICY', 'unsupported manufacturer naming policy')
+            if policy == POLICY:
+                maker = manufacturer_name(result['manufacturer'])
+            else:
+                # Historical accepted deliveries must remain byte-identical on retry.
+                from .manufacturer.test_database import CATALOGUE
+                maker = dict(CATALOGUE).get(result['manufacturer'])
+            append('fact_vehicle_make', receipt, dict(model=model, manufacturer=maker, vehicle_model=None,
+                manufacturer_conf=None, vehicle_model_conf=None, observations=len(attributes['recognition_evidence'])))
         else:
-            # Historical accepted deliveries must remain byte-identical on retry.
-            from .manufacturer.test_database import CATALOGUE
-            maker = dict(CATALOGUE).get(result['manufacturer'])
-        append('fact_vehicle_make', receipt, dict(model=model, manufacturer=maker, vehicle_model=None,
-            manufacturer_conf=None, vehicle_model_conf=None, observations=len(attributes['recognition_evidence'])))
-    else:
-        reason = 'failure_before_model' if evidence['attributes_enabled'] else 'disabled_capability'
-        omissions.extend(dict(domain=d, reason=reason) for d in ('colour','manufacturer'))
+            reason = 'failure_before_model' if evidence['attributes_enabled'] else 'disabled_capability'
+            omissions.extend(dict(domain=d, reason=reason) for d in ('colour','manufacturer'))
+    if domain == "attributes":
+        return dict(schema_version="natural-db1-recognition-v3",org_id=str(life.context.org_id),facts=facts,omissions=omissions)
     chosen = selected_plate_attempt(evidence)
     if chosen is not None:
         r = chosen['result']
@@ -169,12 +173,15 @@ class RecognitionCodec:
         self.validator = Draft202012Validator(json.loads((ROOT/'contracts/vehicle_recognition_v3.schema.json').read_text()),
                                              format_checker=FormatChecker())
 
+    def _bundle(self, evidence):
+        from .aggregator import Aggregator
+        return Aggregator.join_recognition(evidence, self)
+
     def make(self, kind, evidence):
         evidence = scalarize(evidence)
         body = dict(evidence=evidence, life=evidence['life'])
         if kind == 'db1.delivery.v1':
-            from .aggregator import Aggregator
-            body['bundle'] = Aggregator.join_recognition(evidence, self)
+            body['bundle'] = self._bundle(evidence)
         life = unpack_life(body['life'])
         event_id = str(uuid5(self.identity_policy.namespace,
             f'{VERSION}:{self.org}:{life.context.run_id}:{life.service_track_id}:{kind}'))
@@ -195,10 +202,26 @@ class RecognitionCodec:
         require(value['event_id']==expected, 'PAYLOAD_CONFLICT', 'event identity differs')
         require(body['life']==body['evidence']['life'], 'PARENT_MISMATCH', 'original lifetime differs')
         if value['kind']=='db1.delivery.v1':
-            from .aggregator import Aggregator
-            require(canonical_json_bytes(body['bundle'])==canonical_json_bytes(Aggregator.join_recognition(body['evidence'], self)),
+            require(canonical_json_bytes(body['bundle'])==canonical_json_bytes(self._bundle(body['evidence'])),
                     'PAYLOAD_CONFLICT', 'delivery differs from original recognition evidence')
         return Message(value['kind'], value['event_id'], body, raw, life)
+
+
+class ResolvedRecognitionCodec(RecognitionCodec):
+    """Local adapter bridge bound to BOTH committed CPU service decisions.
+
+    Not a network decoder: the authoritative bundle is loaded from PostgreSQL,
+    bound to its complete source, and still undergoes row/projection validation.
+    This avoids executing plate rules in the attribute process (or vice versa).
+    """
+    def __init__(self, org, namespace, *, evidence, bundle):
+        super().__init__(org,namespace)
+        self.source = canonical_json_bytes(evidence)
+        self.resolved = FrozenJSON.of(bundle)
+
+    def _bundle(self, evidence):
+        require(canonical_json_bytes(evidence)==self.source,'PAYLOAD_CONFLICT','changed resolved source')
+        return self.resolved.value()
 
 
 class RecognitionWorker:

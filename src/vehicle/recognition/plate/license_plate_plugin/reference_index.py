@@ -10,10 +10,8 @@ from typing import Any, Iterable
 import numpy as np
 
 from .config import PluginConfig
-from .dinov3 import DinoV3Encoder
 from .errors import PluginError
 from .manifest import load_reference_manifest
-from .representations import VIEW_ORDER, VIEW_WEIGHTS, extract_r2
 from .utils import canonical_sha256, json_ready, sha256_file
 
 
@@ -22,6 +20,7 @@ EMBEDDING_CATEGORIES = frozenset({"tunis", "shorta", "idara"})
 
 
 def compatibility_record(config: PluginConfig, encoder: DinoV3Encoder) -> dict[str, Any]:
+    from .representations import VIEW_ORDER, VIEW_WEIGHTS
     policy = config.policy
     return {
         "schema_version": INDEX_SCHEMA_VERSION,
@@ -76,6 +75,7 @@ class ReferenceIndex:
         encoder: DinoV3Encoder,
         output_path: Path | None = None,
     ) -> "ReferenceIndex":
+        from .representations import extract_r2
         records, manifest = load_reference_manifest(config.reference_manifest)
         if not records or any(record["category"] not in EMBEDDING_CATEGORIES for record in records):
             raise PluginError("Embedding references must contain only tunis, shorta or idara plates.")

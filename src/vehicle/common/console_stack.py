@@ -106,23 +106,21 @@ def identity():
 
 def readiness(*, fresh=False):
     global _CACHE
-    mode = os.environ.get('T1_CONSOLE_DB1', 'console-only')
+    # New console runs always use independent platform delivery. An inherited
+    # fixture flag must not probe/provision a test database on a normal request.
+    mode = 'shared'
     if not fresh and _CACHE and time.monotonic() - _CACHE[0] < 5:
         return _CACHE[1]
     result = dict(service='waycon-console', stack_id=identity(), mode=mode,
                   full_stack_ready=False, error=None)
-    if mode == 'fixture':
-        try:
-            result['database'] = database_probe()
-            result['full_stack_ready'] = True
-        except StackUnavailable as error:
-            result['error'] = str(error)
-    else:
-        result['error'] = 'Console-only mode: PostgreSQL delivery is not configured.'
+    result['delivery'] = 'Independent platform services; consumer/database health is separate.'
+    result['producer_enabled'] = os.environ.get('WAYCON_SHARED_RUNTIME_ENABLE') == '1'
+    if not result['producer_enabled']:
+        result['error'] = 'Shared runtime cutover is blocked pending recovery validation.'
     _CACHE = time.monotonic(), result
     return result
 
 
 def require_delivery():
-    if os.environ.get('T1_CONSOLE_DB1') == 'fixture':
-        database_probe()
+    if os.environ.get('WAYCON_SHARED_RUNTIME_ENABLE') != '1':
+        raise StackUnavailable('Shared runtime cutover is blocked pending recovery validation.')

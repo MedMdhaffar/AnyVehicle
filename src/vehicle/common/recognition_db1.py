@@ -1,9 +1,21 @@
 """CPU delivery host reusing the outbox, RLS adapter and Redis commit/ACK boundary."""
 import json
+import os
 from pathlib import Path
 
 
 def deliver(directory):
+    from .shared_transport import historical_only
+    historical_only(directory)
+    if os.environ.get('WAYCON_BENCHMARK') != '1':
+        return _deliver(directory)
+    from .recognition_benchmark import execute
+    control = json.loads((Path(directory)/'recognition-db1-control.json').read_text())
+    return execute(_deliver, directory, role=control['namespace'])
+
+
+def _deliver(directory):
+    from . import recognition_benchmark as benchmark
     from .console_stack import configure, database_probe
     from .recognition_transport import RecognitionCodec
     from .manufacturer.test_database import ManufacturerTestDatabase
@@ -32,9 +44,9 @@ def deliver(directory):
         private = directory/'database-private.json'
         if private.exists():
             from .recognition_reconnect import retained_database
-            db = retained_database(directory, codec, raws)
+            db = benchmark.call('db1.reconnect', retained_database, directory, codec, raws)
         else:
-            db = ManufacturerTestDatabase(codec, raws[0], None, None, control['source_media'], directory, deliveries=raws)
+            db = benchmark.call('db1.fixture_setup', ManufacturerTestDatabase, codec, raws[0], None, None, control['source_media'], directory, deliveries=raws)
             from .recognition_reconnect import save_registrations
             save_registrations(directory, db.fixture.res)
         outbox = LocalOutbox(path=directory/'outbox.sqlite', namespace=codec.identity_policy.namespace, validation=codec.validation)

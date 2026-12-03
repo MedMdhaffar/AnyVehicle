@@ -1,0 +1,521 @@
+{
+  "schema_version": "waycon-baseline-v1",
+  "role": "recognition",
+  "exit_code": 0,
+  "wall_seconds": 725.8091904340108,
+  "video_duration_seconds": 56.48,
+  "decoded_fps": 1.945414881224732,
+  "analyzed_fps": 1.945414881224732,
+  "realtime_speed": 0.07781659524898928,
+  "wall_per_video_second": 12.850729292386879,
+  "counters": {
+    "decoded_frames": 1412,
+    "analyzed_frames": 1412,
+    "sampling_skips": 0,
+    "overload_drops": 0,
+    "counters": {
+      "vehicle_detection": 1412,
+      "plate_detection": 1435,
+      "attributes": 26,
+      "category_ocr": 21,
+      "category_visual": 80,
+      "marker": 20,
+      "registration_ocr": 33,
+      "tracks": 31,
+      "canonical_redis_deliveries": 31
+    },
+    "status": "completed",
+    "end_reason": "eof",
+    "full_video_complete": true
+  },
+  "plate_capacity_expiries": 0,
+  "metrics": {
+    "status.write": {
+      "count": 1448,
+      "seconds": 31.63094963194453,
+      "max_seconds": 0.48473868099972606
+    },
+    "input.open": {
+      "count": 1,
+      "seconds": 0.03769653200288303,
+      "max_seconds": 0.03769653200288303
+    },
+    "evidence.sqlite_transaction": {
+      "count": 14617,
+      "seconds": 367.1614310100704,
+      "max_seconds": 0.5446750440023607
+    },
+    "engine.load": {
+      "count": 1,
+      "seconds": 30.834846999001456,
+      "max_seconds": 30.834846999001456
+    },
+    "input.decode_receipt": {
+      "count": 1413,
+      "seconds": 4.285352686769329,
+      "max_seconds": 0.21192197500204202
+    },
+    "model.yolo_predict_host": {
+      "count": 1432,
+      "seconds": 56.91718347676215,
+      "max_seconds": 2.4472367239941377
+    },
+    "ultralytics.vehicle_yolo26.pt.preprocess": {
+      "count": 1412,
+      "seconds": 5.921614531966043,
+      "max_seconds": 0.42633314499107655
+    },
+    "ultralytics.vehicle_yolo26.pt.inference": {
+      "count": 1412,
+      "seconds": 45.36005043300975,
+      "max_seconds": 0.4599574349995237
+    },
+    "ultralytics.vehicle_yolo26.pt.postprocess": {
+      "count": 1412,
+      "seconds": 1.455839300979278,
+      "max_seconds": 0.29175950499484316
+    },
+    "evaluation.vehicle_detection": {
+      "count": 1412,
+      "seconds": 59.741283011999954,
+      "max_seconds": 2.449019731
+    },
+    "evidence.call_record": {
+      "count": 8682,
+      "seconds": 244.9415242387622,
+      "max_seconds": 0.5446991630014963
+    },
+    "evidence.image": {
+      "count": 155,
+      "seconds": 21.747364397961064,
+      "max_seconds": 1.4126993579993723
+    },
+    "engine._attribute_crop": {
+      "count": 5634,
+      "seconds": 136.05555605360132,
+      "max_seconds": 1.5638426529912977
+    },
+    "evaluation.manufacturer_quality": {
+      "count": 5577,
+      "seconds": 12.699177718999994,
+      "max_seconds": 0.391012311
+    },
+    "model.plate_ort_session_host": {
+      "count": 1435,
+      "seconds": 45.66772187751485,
+      "max_seconds": 1.47925368900178
+    },
+    "evaluation.plate_detection": {
+      "count": 1435,
+      "seconds": 63.469384574999964,
+      "max_seconds": 1.490707942
+    },
+    "engine.process": {
+      "count": 1412,
+      "seconds": 602.4665892139456,
+      "max_seconds": 6.63748883199878
+    },
+    "preview.prepare": {
+      "count": 1412,
+      "seconds": 2.8675331687700236,
+      "max_seconds": 0.30434715599403717
+    },
+    "preview.jpeg_encode": {
+      "count": 1412,
+      "seconds": 24.328495481866412,
+      "max_seconds": 0.4266523580008652
+    },
+    "preview.write": {
+      "count": 1412,
+      "seconds": 4.182549145290977,
+      "max_seconds": 0.4068947100022342
+    },
+    "evidence.analyzed_source_log": {
+      "count": 1412,
+      "seconds": 0.1753727699542651,
+      "max_seconds": 0.008352684002602473
+    },
+    "engine.drain": {
+      "count": 1413,
+      "seconds": 0.002185057193855755,
+      "max_seconds": 0.00011824301327578723
+    },
+    "evidence.image_write": {
+      "count": 128,
+      "seconds": 1.52863801913918,
+      "max_seconds": 0.4674100270058261
+    },
+    "evidence.image_encode": {
+      "count": 58,
+      "seconds": 1.5999754459771793,
+      "max_seconds": 0.4285048940073466
+    },
+    "evidence.atomic_json": {
+      "count": 58,
+      "seconds": 1.4845122369733872,
+      "max_seconds": 0.42393572800210677
+    },
+    "engine._save_crop": {
+      "count": 58,
+      "seconds": 3.148174189016572,
+      "max_seconds": 0.4360782049916452
+    },
+    "evaluation.manufacturer_queue": {
+      "count": 26,
+      "seconds": 8.098e-05,
+      "max_seconds": 5.2529999999999995e-06
+    },
+    "evaluation.manufacturer_preprocessing": {
+      "count": 26,
+      "seconds": 7.270510056999999,
+      "max_seconds": 1.165809444
+    },
+    "evaluation.manufacturer": {
+      "count": 26,
+      "seconds": 22.159813695999997,
+      "max_seconds": 2.389241533
+    },
+    "evaluation.manufacturer_attempt": {
+      "count": 26,
+      "seconds": 50.46948242800001,
+      "max_seconds": 6.22926964
+    },
+    "queue.plate_executor.wait": {
+      "count": 22,
+      "seconds": 0.6302327999728732,
+      "max_seconds": 0.5977764230046887
+    },
+    "evaluation.category_ocr": {
+      "count": 21,
+      "seconds": 0.8681862089999999,
+      "max_seconds": 0.676900769
+    },
+    "evaluation.category_visual": {
+      "count": 80,
+      "seconds": 3.872874121999999,
+      "max_seconds": 0.439036879
+    },
+    "ultralytics.tounes_word_detector.pt.preprocess": {
+      "count": 20,
+      "seconds": 0.01809149098698981,
+      "max_seconds": 0.0014231789973564446
+    },
+    "ultralytics.tounes_word_detector.pt.inference": {
+      "count": 20,
+      "seconds": 0.6541221009829314,
+      "max_seconds": 0.21041926099860575
+    },
+    "ultralytics.tounes_word_detector.pt.postprocess": {
+      "count": 20,
+      "seconds": 0.013880642000003718,
+      "max_seconds": 0.005455578007968143
+    },
+    "evaluation.marker": {
+      "count": 20,
+      "seconds": 1.0807155149999998,
+      "max_seconds": 0.39326152600000003
+    },
+    "evaluation.registration_ocr": {
+      "count": 33,
+      "seconds": 0.4078298909999999,
+      "max_seconds": 0.080210244
+    },
+    "evidence.plate_store": {
+      "count": 21,
+      "seconds": 0.1307714850117918,
+      "max_seconds": 0.019525966999935918
+    },
+    "plate.recognition_attempt": {
+      "count": 21,
+      "seconds": 19.327521995975985,
+      "max_seconds": 2.0518916310102213
+    },
+    "queue.plate_eligibility_to_start": {
+      "count": 21,
+      "seconds": 0.6312863070343155,
+      "max_seconds": 0.597842037997907
+    },
+    "redis.decode_validate": {
+      "count": 155,
+      "seconds": 1.845327690069098,
+      "max_seconds": 0.3646495180000784
+    },
+    "redis.encode_validate_aggregate": {
+      "count": 93,
+      "seconds": 1.387524135017884,
+      "max_seconds": 0.36698440900363494
+    },
+    "evidence.recognition_file": {
+      "count": 31,
+      "seconds": 0.0014694070123368874,
+      "max_seconds": 7.996500062290579e-05
+    },
+    "redis.publish": {
+      "count": 31,
+      "seconds": 0.7841076490731211,
+      "max_seconds": 0.3764199450088199
+    },
+    "redis.worker_step": {
+      "count": 62,
+      "seconds": 2.218534687999636,
+      "max_seconds": 0.45255021400225814
+    },
+    "engine.finish": {
+      "count": 1,
+      "seconds": 5.171321098998305,
+      "max_seconds": 5.171321098998305
+    },
+    "db1.epoch_delivery_including_polling": {
+      "count": 1,
+      "seconds": 0.0022454110003309324,
+      "max_seconds": 0.0022454110003309324
+    },
+    "engine.close": {
+      "count": 1,
+      "seconds": 0.6320112300018081,
+      "max_seconds": 0.6320112300018081
+    }
+  },
+  "marks_seconds": {
+    "instrumentation_ready": 12.580519421011559,
+    "frame_loop_start": 44.932950204005465,
+    "frame_loop_end": 719.2421244389989,
+    "settlement_delivery_end": 724.6912506340013
+  },
+  "observed": {
+    "source_metadata": {
+      "fps": 25.0,
+      "declared_frames": 1412.0,
+      "width": 1920.0,
+      "height": 1080.0
+    },
+    "models": {
+      "attributes": {
+        "model_name": "LFM2.5-VL-450M-sha256:6e0cd675a5a94502ff6e6d471c247c209ce5825f1bbe72fe7ff37f4eada53820",
+        "version": 1,
+        "task": "vlm"
+      },
+      "vehicle_detection": {
+        "model_name": "vehicle_yolo26.pt-sha256:f0574db3428cf12af8c07c40aaa6e042f9cf830f1b22d2ee9ea4dcd370acfc29",
+        "version": 1,
+        "task": "detect"
+      },
+      "plate_policy": {
+        "TUNIS_USE_LEGACY_WHOLE_OCR": false,
+        "PRIVATE_ROUTE_MIN_OCR_CONF": 0.9,
+        "PRIVATE_ROUTE_MIN_MARKER_CONF": 0.5,
+        "MARKER_REGION_OCR_CONF": 0.5,
+        "WHOLE_PLATE_MIN_OCR_CONF": 0.9
+      },
+      "marker": {
+        "model_name": "tounes_word_detector.pt-sha256:f8956bd78992661bf5a88905f355b48168c0e5d643c3f7635795cfc266d11293",
+        "version": 1,
+        "task": "detect"
+      },
+      "plate_detection": {
+        "model_name": "plate_detector.onnx-sha256:c3c1026ca7d0585dd88084d68182dd897113712fa734ae1557ca70174440c076",
+        "version": 1,
+        "task": "detect"
+      },
+      "category_ocr": {
+        "model_name": "arabic_PP-OCRv5_mobile_rec-sha256:769656dd68aa46fcc84ca6affaaab7093a7e5e3cc82e30ba5b3aab438a8348a2",
+        "version": 1,
+        "task": "ocr"
+      },
+      "category_visual": {
+        "model_name": "dinov3_vits16_pretrain_lvd1689m-08c60483.pth-sha256:08c60483bc63c04f533611e34bf70b120eedb7240f469bc16e9e20bf344b941d",
+        "version": 1,
+        "task": "classify"
+      },
+      "category_reference": {
+        "index_sha256": "aed2f0c0add768992716dd1e2457310ebd5edac4c5efc8117f457574ef9d5686",
+        "compatibility_fingerprint": "ff5483e3633f97e7601da3386023b140c729c9bea201ab33b35e3774a7c6f8ec"
+      },
+      "registration_ocr": {
+        "model_name": "PP-OCRv6_medium_rec-sha256:05c54cb91598022cfe0d464227824abf91c2f32c2f309eaa73ae387e7f60f085",
+        "version": 1,
+        "task": "ocr"
+      }
+    },
+    "vehicle_settings": {
+      "input_size": 640,
+      "confidence": 0.1,
+      "classes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        8
+      ]
+    },
+    "plate_runtime": {
+      "model_id": "yolo-v9-t-640-license-plate-end2end",
+      "checkpoint": "/home/intern/part-time/waycon-main/src/vehicle/recognition/plate/models/plate_detector.onnx",
+      "sha256": "c3c1026ca7d0585dd88084d68182dd897113712fa734ae1557ca70174440c076",
+      "open_image_models_version": "0.6.0",
+      "onnxruntime_version": "1.25.1",
+      "requested_providers": [
+        "CUDAExecutionProvider"
+      ],
+      "configured_providers": [
+        "CUDAExecutionProvider"
+      ],
+      "actual_providers": [
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "available_providers": [
+        "TensorrtExecutionProvider",
+        "CUDAExecutionProvider",
+        "CPUExecutionProvider"
+      ],
+      "cpu_fallback_allowed": false,
+      "fallback_happened": false,
+      "warnings": [],
+      "precision": "float32",
+      "input_shape": [
+        1,
+        3,
+        640,
+        640
+      ],
+      "embedded_score_floor": 0.001,
+      "embedded_nms_iou": 0.45,
+      "library_output_threshold": 0.001,
+      "application_confidence": 0.25,
+      "application_dedup_iou": 0.8,
+      "intra_op_threads": 2,
+      "inter_op_threads": 1,
+      "initialization_seconds": 1.3476190590008628
+    },
+    "plate_attempt_limit_per_track": 2,
+    "plate_settings": {
+      "DETECT_IMGSZ": 640,
+      "MARKER_INFERENCE_CONF": 0.05,
+      "MARKER_REGION_OCR_CONF": 0.5,
+      "MARKER_RELIABLE_CONF": 0.5,
+      "OCR_REC_MODEL": "PP-OCRv6_medium_rec",
+      "PLATE_CONF": 0.25,
+      "PLATE_DEDUP_IOU": 0.8,
+      "PLATE_DETECTOR_INTER_OP_THREADS": 1,
+      "PLATE_DETECTOR_INTRA_OP_THREADS": 2,
+      "PLATE_DETECTOR_PATH": "/home/intern/part-time/waycon-main/src/vehicle/recognition/plate/models/plate_detector.onnx",
+      "PLATE_DETECTOR_PROVIDERS": "CUDAExecutionProvider",
+      "PRIVATE_ROUTE_MIN_MARKER_CONF": 0.5,
+      "PRIVATE_ROUTE_MIN_OCR_CONF": 0.9,
+      "TUNIS_USE_LEGACY_WHOLE_OCR": false,
+      "WHOLE_PLATE_MIN_OCR_CONF": 0.9,
+      "WORD_CONF": 0.5,
+      "WORD_DETECTOR_PATH": "/home/intern/part-time/waycon-main/src/vehicle/recognition/plate/models/tounes_word_detector.pt",
+      "WORD_IMGSZ": 512
+    },
+    "admission_settings": {
+      "dedup_iou": 0.8,
+      "association_padding": 0.18,
+      "strong_quality": 12000.0,
+      "strong_min_candidates": 3,
+      "min_candidates": 12,
+      "stable_observations": 5,
+      "disappearance_frames": 5,
+      "minimum_exit_candidates": 8,
+      "retry_improvement": 1.5,
+      "recheck_detail_improvement": 1.25,
+      "replacement_confidence_gain": 0.02,
+      "camera_id": "console-39595c91-4bb5-45f8-a7b6-e567b8c23436",
+      "track_id_prefix": "",
+      "max_pending": 4
+    },
+    "manufacturer_settings": {
+      "engine": "llama.cpp",
+      "hf_model_path": "/home/intern/part-time/waycon-main/src/vehicle/recognition/attributes/models/LFM2.5-VL-450M",
+      "model_path": "/home/intern/part-time/waycon-main/src/vehicle/recognition/attributes/models/LFM2.5-VL-450M-BF16.gguf",
+      "projector_path": "/home/intern/part-time/waycon-main/src/vehicle/recognition/attributes/models/mmproj-LFM2.5-VL-450m-BF16.gguf",
+      "context_size": 4096,
+      "device": "cuda:0",
+      "temperature": 0.0,
+      "top_p": 1.0,
+      "max_new_tokens": 128,
+      "max_attempts": 3,
+      "crop_gap": 8,
+      "initial_frames": 8,
+      "max_crop_side": 0,
+      "max_pending_crop_mb": 256,
+      "quality_min_width": 192,
+      "quality_min_height": 128,
+      "quality_min_area": 98304,
+      "quality_min_car_aspect_ratio": 1.0,
+      "quality_max_border_edges": 0,
+      "quality_target_width": 384,
+      "quality_target_height": 256,
+      "quality_sharpness_reference": 1800.0,
+      "quality_severe_blur_variance": 2.0,
+      "quality_exposure_low_threshold": 8,
+      "quality_exposure_high_threshold": 247,
+      "quality_exposure_poor_clipped_fraction": 0.5,
+      "quality_exposure_reject_clipped_fraction": 0.98,
+      "quality_border_margin_px": 4,
+      "quality_size_weight": 0.3,
+      "quality_sharpness_weight": 0.35,
+      "quality_exposure_weight": 0.25,
+      "quality_clipping_weight": 0.1
+    },
+    "inference_attempts": {
+      "vehicle_detection": 1412,
+      "plate_detection": 1435,
+      "attributes": 26,
+      "category_ocr": 21,
+      "category_visual": 80,
+      "marker": 20,
+      "registration_ocr": 33
+    },
+    "plate_deferred_events": 0,
+    "torch_runtime": {
+      "threads": 1,
+      "interop_threads": 8,
+      "cuda": "13.0",
+      "cudnn": 92400,
+      "device": "NVIDIA A100-SXM4-80GB MIG 1g.10gb"
+    }
+  },
+  "memory": {
+    "cpu_peak_rss_bytes": 4603154432,
+    "scope": "This process only; Linux ru_maxrss includes startup/imports.",
+    "gpu_process_peak_bytes": null,
+    "gpu_process_peak_reason": "No allocator-independent GPU peak sampler installed.",
+    "torch_peak_allocated_bytes": 297090048,
+    "torch_peak_reserved_bytes": 394264576,
+    "torch_scope": "PyTorch allocator only; excludes ORT, Paddle and llama.cpp allocations."
+  },
+  "queues": {
+    "plate_executor": {
+      "peak_waiting": 1,
+      "peak_outstanding_including_running": 2,
+      "waiting_at_end": 0,
+      "outstanding_at_end": 0,
+      "initialization_excluded": true
+    },
+    "manufacturer": {
+      "depth": null,
+      "wait_seconds": null,
+      "reason": "Synchronous; no queue."
+    },
+    "redis": {
+      "depth": null,
+      "wait_seconds": null,
+      "reason": "Stream backlog/PEL depth and message dwell not sampled. See worker_step host time."
+    }
+  },
+  "unavailable": {
+    "gpu_kernel_seconds": "Existing synchronized model wall times include host work; no new CUDA events.",
+    "native_lane_wait": "Existing model durations start after the native RLock is acquired; lock wait is not separated.",
+    "per_model_preprocessing": "Only stages already exposed in evaluation events are separated; other model APIs combine preprocessing, inference and postprocessing.",
+    "rtsp_queue": "This reproducible file benchmark does not instrument LatestRTSPInput.",
+    "child_memory": "DB1 child reports its own RSS; no simultaneous process-tree peak."
+  },
+  "timing_semantics": "Inclusive host wall times overlap/nest and MUST NOT be summed. Evaluation stages reuse existing durations/synchronizations. No new GPU synchronization. Report serialization excluded from wall.",
+  "frame_loop_seconds": 674.3091742349934,
+  "settlement_and_delivery_seconds": 5.449126195002464
+}

@@ -82,8 +82,9 @@ def unpack_receipt(v):
                         None if v['media_pts'] is None else scalar_float(v['media_pts']))
 
 
-def pack_life(life):
+def pack_life(life, *, allow_open=False):
     c = life.context
+    require(allow_open or life.closure is not None, 'OPEN_LIFETIME', 'legacy evidence requires a closed lifetime')
     require(not c.database_keys_resolved and c.environment == 'development',
             'RESOLVED_CONTEXT', 'this transport supports explicit unresolved scalar contexts only')
     return dict(context=dict(org_id=str(c.org_id),camera_id=c.camera.camera_id,
@@ -94,7 +95,7 @@ def pack_life(life):
         resolution_provenance=c.resolution.provenance),service_track_id=life.service_track_id,
         tracker_epoch=life.tracker_epoch,raw_track_id=life.raw_track_id,lifetime_sequence=life.lifetime_sequence,
         first=pack_receipt(life.first_receipt),last=pack_receipt(life.last_receipt),
-        frames_observed=life.frames_observed,closure=life.closure.value,quarantined=life.quarantined)
+        frames_observed=life.frames_observed,closure=life.closure.value if life.closure is not None else None,quarantined=life.quarantined)
 
 
 def unpack_life(v):

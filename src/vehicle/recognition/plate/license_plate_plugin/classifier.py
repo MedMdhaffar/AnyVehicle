@@ -161,6 +161,10 @@ class PlateCategoryClassifier:
             visual_seconds = time.perf_counter() - visual_started
             final_category = visual["visual_category"]
             decision_source = "visual_r2"
+        # Chunk features to retain the existing transport's 128-item array cap.
+        self.last_inference = dict(query=None if nt_present else embedding.reshape(12,128).tolist(),
+            exclude_reference_ids=list(exclude_reference_ids),exclude_groups=exclude_groups,
+            tie_tolerance=self.config.tie_tolerance)
         visual_category = visual["visual_category"]
         conflict = parser is not None and parser["decision"] == "conflicting"
         ocr_failure = ocr["inference_status"] == "failed"

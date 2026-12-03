@@ -1,0 +1,160 @@
+{
+  "model": "checkpoint runs/resnet18-diverse-real/best.pt (epoch 16)",
+  "classes": [
+    "rental",
+    "normal",
+    "rs_fcr",
+    "garde_nationale",
+    "police",
+    "official"
+  ],
+  "count": 18,
+  "summary": {
+    "count": 18,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "balanced_accuracy": 1.0,
+    "nll": 0.11497987434216779,
+    "ece": 0.09877493754422009,
+    "temperature": 1.0,
+    "per_class": {
+      "rental": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 18
+      },
+      "rs_fcr": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "garde_nationale": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "police": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "official": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      }
+    },
+    "confusion": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        18,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "abstention": [
+    {
+      "threshold": 0.5,
+      "coverage": 1.0,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.6,
+      "coverage": 0.9444444444444444,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.7,
+      "coverage": 0.8888888888888888,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.8,
+      "coverage": 0.8888888888888888,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.9,
+      "coverage": 0.7777777777777778,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.95,
+      "coverage": 0.4444444444444444,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.99,
+      "coverage": 0.0,
+      "accuracy_on_kept": null,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    }
+  ]
+}

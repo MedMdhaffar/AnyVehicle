@@ -124,6 +124,7 @@ def review_acknowledgments(client, journal, requests):
 
 def initial_status(run_id, kind, manufacturer, sample_every=None, max_seconds=None):
     return dict(schema_version='vehicle-console-run-v1', run_id=run_id,
+        runtime_version='waycon-inference-v4', evaluation_available=False,
         source_kind=kind, status='starting', phase='Preparing local models',
         started_at=timestamp(), ended_at=None, frames=0,
         sample_every=sample_every, max_seconds=max_seconds, decoded_frames=0,
@@ -229,6 +230,8 @@ class RunStore:
         return ordered if active_only else ordered[:64]
 
     def start(self, *, source_kind, upload=None, upload_id=None, video_path=None, rtsp_uri=None, rtsp_transport='tcp', manufacturer=False, sample_every=None, max_seconds=None):
+        from .shared_recognition_run import preflight
+        preflight(self.root/'candidate')
         if manufacturer and os.environ.get('WAYCON_MANUFACTURER_AVAILABLE') == '0':
             raise ValueError('Vehicle attribute runtime is unavailable. Check the configured local LFM model and projector assets.')
         from .console_sampling import sampling_interval, timeout_seconds

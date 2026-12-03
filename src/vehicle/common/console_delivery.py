@@ -11,6 +11,8 @@ from types import SimpleNamespace
 
 
 def run(directory):
+    from .shared_transport import historical_only
+    historical_only(directory)
     from .console_runs import atomic_json
     from .console_stack import configure, database_probe
     from .db1_consumer import NaturalConsumer, RedisDB1Consumer

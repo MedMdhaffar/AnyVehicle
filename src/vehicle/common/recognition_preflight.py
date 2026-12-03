@@ -9,22 +9,27 @@ from uuid import UUID
 
 
 def check(directory, mode):
+    from .runtime_guard import install
+    install()
     from .console_runs import atomic_json
-    from .console_stack import database_probe, console_device
+    from .console_stack import console_device
     from .gpu_lease import GPULease
     from .db1_context import RunContext, CameraRegistration, ModelRegistration, ResolutionInfo
     from .frame_receipt import FrameReceiptClock, ClockPolicy
     from .real_video.plate_engine import CombinedEngine
     from .real_video.recognition_engine import RecognitionEngine
     from .real_video.input import DecodedFrame
-    from .mohamed_lpr_redis_runtime import OwnedRedis
+    from .shared_transport import SharedSettings, SharedPublisher
     from ..recognition.config import paths
-    from .recognition_transport import RecognitionCodec
     import torch
     import numpy as np
     report = dict(status='checking', mode=mode, failures=[], manufacturer=dict(available=False))
     engine = None
     try:
+        if os.environ.get('WAYCON_SHARED_RUNTIME_ENABLE') != '1':
+            raise RuntimeError('shared_runtime_cutover_not_enabled')
+        with closing(SharedPublisher(SharedSettings.from_env())):
+            report['redis']=dict(shared=True,persistence_verified=True)
         if not torch.cuda.is_available(): raise RuntimeError('CUDA unavailable')
         with closing(GPULease()), tempfile.TemporaryDirectory(prefix='recognition-preflight-') as temp:
             now=datetime.now(timezone.utc);org=UUID('12345678-1234-4234-8234-123456789012')
@@ -38,10 +43,6 @@ def check(directory, mode):
             report.update(cuda=dict(device=console_device(),name=torch.cuda.get_device_name(console_device())),
                           models=engine.models, manufacturer=dict(available=True), recognition_version='vehicle-recognition-v3')
             engine.close();engine=None
-            with OwnedRedis(os.environ['T1_REDIS_SERVER']) as redis:
-                report['redis']=dict(run_owned=True,ping=redis.client.ping())
-            if mode=='fixture':
-                report['database']=database_probe()
     except Exception as error:
         import traceback
         report['failures'].append(type(error).__name__+': '+str(error)[:300])

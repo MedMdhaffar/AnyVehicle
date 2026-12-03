@@ -1,0 +1,20 @@
+{
+  "counts": {
+    "train": {
+      "normal": 1
+    },
+    "val": {}
+  },
+  "excluded": {
+    "unconfirmed": 1,
+    "invalid": 1
+  },
+  "missing_classes": [
+    "garde_nationale",
+    "official",
+    "police",
+    "rental",
+    "rs_fcr"
+  ],
+  "note": "Development train/validation only. Collect another recording for a final test. Check rare-class support before fine-tuning; use --with-other when other is present."
+}

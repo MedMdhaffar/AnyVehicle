@@ -1,0 +1,9 @@
+[
+  {
+    "image": "/home/intern/part-time/waycon-main/classifier/.cache/pytest-real/test_review_import_excludes_un0/plate.png",
+    "class_name": "normal",
+    "group": "run:1",
+    "human_verified": true,
+    "pixel_sha256": "67a7fbc85f160da1438cdfabaa8fe3bfb80a86c2b8e2ea02b71d50e08f4f8f92"
+  }
+]

@@ -20,6 +20,8 @@ def main():
     from vehicle.common.recognition_db1 import deliver
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('directory',type=Path)
     args=p.parse_args();directory=args.directory.resolve(strict=True)
+    from vehicle.common.shared_transport import historical_only
+    historical_only(directory)
     configure()
     if os.environ.get('WAYCON_POSTGRES_MODE')=='existing':
         os.environ['DB1_P4_EXISTING_SERVER']='1';os.environ.pop('DB1_P4_ISOLATED',None)

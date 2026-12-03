@@ -1,0 +1,33 @@
+{
+  "checkpoint": "/home/intern/part-time/waycon-main/classifier/runs/stage1/best.pt",
+  "checkpoint_epoch": 1,
+  "checkpoint_sha256": "c916b8fbd583147a817263b98e1d6eab720b1a24b2e9f95c70385ed45e4504a0",
+  "crops": "/home/intern/part-time/waycon-main/src/vehicle/media/t1-console/08c33301-0c4b-4aaf-97c2-a89aac039b27/crops",
+  "count": 121,
+  "device": "cpu",
+  "temperature": 1.0,
+  "threshold": 0.6,
+  "predicted_counts": {
+    "normal": 104,
+    "police": 7,
+    "rental": 2,
+    "garde_nationale": 5,
+    "official": 1,
+    "rs_fcr": 2
+  },
+  "accepted_counts": {
+    "normal": 92,
+    "police": 5,
+    "garde_nationale": 1,
+    "rs_fcr": 1
+  },
+  "below_threshold": 22,
+  "old_predictions_matched_by_pixels": 121,
+  "disagreements_with_old": 33,
+  "category_review_verdicts": {
+    "UNREVIEWED": 124
+  },
+  "accuracy": null,
+  "note": "No human ground truth supplied; previous model predictions are not ground truth. Threshold 0.6 is provisional, not calibrated on real crops. Timing includes image loading, preprocessing, inference and pixel matching, excludes model loading.",
+  "processing_seconds": 0.3173370989970863
+}

@@ -1,0 +1,28 @@
+{
+  "checkpoint": "/home/intern/part-time/waycon-main/classifier/runs/resnet18-diverse-real/best.pt",
+  "checkpoint_epoch": 16,
+  "checkpoint_sha256": "a755c1ba522fc21977c788a894aaa625b66ad7173c3f608b08f269a05376e064",
+  "crops": "/home/intern/part-time/waycon-main/src/vehicle/media/t1-console/b55c8b6f-f758-4978-a188-5fb9ccbeea79/crops",
+  "count": 17,
+  "device": "cpu",
+  "temperature": 1.0,
+  "threshold": 0.6,
+  "predicted_counts": {
+    "normal": 17
+  },
+  "accepted_counts": {
+    "normal": 16
+  },
+  "below_threshold": 1,
+  "old_predictions_matched_by_pixels": 17,
+  "disagreements_with_old": 1,
+  "category_review_verdicts": {
+    "TRUE": 17,
+    "FALSE": 1
+  },
+  "accuracy": 1.0,
+  "note": "Category truth matched to existing manual reviews by identical decoded image pixels. All 17 are normal plates. One prediction is below the provisional 0.60 threshold. This run overlaps the previously evaluated 18-image test; it is not an additional independent test. Confidence is uncalibrated on real data.",
+  "processing_seconds": 0.12283374899925548,
+  "reviewed_count": 17,
+  "reviewed_correct": 17
+}

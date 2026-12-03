@@ -1,0 +1,1 @@
+{"started": false, "blockers": ["CUDA unavailable to the selected Python interpreter (or torch import failed).", "Shared runtime cutover is gated until platform recovery/PG16 and real GPU validation pass.", "Missing shared runtime configuration: WAYCON_REDIS_URL, WAYCON_ORG_ID, WAYCON_IDENTITY_NAMESPACE, WAYCON_CAMERA_ID, WAYCON_CAMERA_VALID_FROM, WAYCON_ARTIFACT_ROOT"]}

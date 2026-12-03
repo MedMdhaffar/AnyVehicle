@@ -37,6 +37,17 @@ def public_row(evidence, bundle):
 
 
 def run(directory):
+    from .recognition_benchmark import execute
+    from .shared_recognition_run import run as shared_run, preflight
+    # Legacy fixture/outbox construction is retained for historical replay only.
+    # New runs never silently fall back to that path while cutover is blocked.
+    preflight(directory)
+    return execute(shared_run, directory)
+
+
+def _legacy_run(directory):
+    """Historical fixture host, deliberately unreachable from run()."""
+    from . import recognition_benchmark as benchmark
     from .console_stack import configure, console_device
     from .console_runs import atomic_json, timestamp
     from .db1_context import CameraRegistration, ModelRegistration, ResolutionInfo, RunContext
@@ -55,8 +66,12 @@ def run(directory):
     import cv2
     configure(load_dsn=False)
     directory = Path(directory).resolve(strict=True)
+
+
     config = json.loads((directory/'config.json').read_text())
     status = json.loads((directory/'status.json').read_text())
+    
+    
     stop, watcher_done = threading.Event(), threading.Event()
     source = engine = owned = gpu = db_child = worker = None
     rows, sequence, analyzed, skips = [], 0, 0, 0
@@ -71,7 +86,11 @@ def run(directory):
                 stop.set()
                 if source is not None and hasattr(source,'halt'): source.halt.set()
                 return
+    
+    
     threading.Thread(target=watch, daemon=True).start()
+    
+    
     for sig in (signal.SIGINT, signal.SIGTERM): signal.signal(sig, lambda *_:stop.set())
     def collect():
         nonlocal sequence, epoch, epoch_count, worker, namespace, rows
@@ -83,8 +102,9 @@ def run(directory):
             # executes a recognizer or allocates another vehicle identity.
             target = directory/f'recognition-{sequence}.json'
             fd = os.open(target, os.O_CREAT|os.O_EXCL|os.O_WRONLY, 0o600)
-            with os.fdopen(fd,'wb') as out: out.write(raw)
-            owned.client.eval(PRODUCE, 1, worker.source, f'{sequence}-0', raw, 16384)
+            with benchmark.span('evidence.recognition_file'):
+                with os.fdopen(fd,'wb') as out: out.write(raw)
+            benchmark.call('redis.publish', owned.client.eval, PRODUCE, 1, worker.source, f'{sequence}-0', raw, 16384)
             while worker.step(): pass
             message = codec.decode(codec.make('db1.delivery.v1', evidence))
             rows.append(public_row(evidence, message.body['bundle']))
@@ -106,6 +126,8 @@ def run(directory):
                 rows=rows[-int(os.environ.get('WAYCON_CONSOLE_ROW_HISTORY','2000')):]
                 save(rows=rows,redis_epoch=epoch)
     def commit_epoch():
+        return benchmark.call('db1.epoch_delivery_including_polling', _commit_epoch)
+    def _commit_epoch():
         nonlocal db_child
         if worker.journal.token:
             from redis.exceptions import ResponseError
@@ -135,17 +157,28 @@ def run(directory):
     try:
         if (directory/'stop').exists(): stop.set()
         if stop.is_set(): raise InputStopped('controlled_stop')
+
+
         gpu = GPULease()
+
+        
         import torch
+        
         torch.set_num_threads(1); cv2.setNumThreads(1)
+        
+        
         os.environ.update(YOLO_OFFLINE='true', YOLO_AUTOINSTALL='false', PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK='True')
         org, identity_namespace = UUID('12345678-1234-4234-8234-123456789012'), UUID('98c2adf9-264e-4ac2-b6a1-3239fa02ecbb')
         now = datetime.now(timezone.utc)
         detector = ModelRegistration(None, 'vehicle_yolo26.pt-sha256:'+RecognitionEngine._hash(paths()['vehicle_model']), 1, 'detect')
-        context = RunContext(org, CameraRegistration(org,'console-'+config['run_id'],None,'Africa/Tunis',now,None),
-            config['run_id'], 'file' if config['source_kind']=='mp4' else 'rtsp', now, 'vehicle-recognition-v3',
-            ResolutionInfo(None,None,'vehicle',detector,None,'explicit local recognition development run',False),'development')
+
+        #The context identifies the run, camera, and detector version.
+        context = RunContext(org, CameraRegistration(org,'console-'+config['run_id'],None,'Africa/Tunis',now,None), config['run_id'], 'file' if config['source_kind']=='mp4' else 'rtsp', now, 'vehicle-recognition-v3', ResolutionInfo(None,None,'vehicle',detector,None,'explicit local recognition development run',False),'development')
+
+        #Frame receipts attach information such as frame index and timestamps to frames so the resulting observations can be traced back to the source.
         clock = FrameReceiptClock(context, utc_clock=lambda:datetime.now(timezone.utc), monotonic_clock=time.monotonic, policy=ClockPolicy())
+        
+        
         deadline = time.monotonic()+config['max_seconds'] if config.get('max_seconds') else float('inf')
         every = config['sample_every']
         source = MP4Input(config['source'],clock,strict_eof=status.get('upload',{}).get('frame_count_exact',True)) if config['source_kind']=='mp4' else LatestRTSPInput(
@@ -159,19 +192,31 @@ def run(directory):
                 width=int(source.metadata['width']),height=int(source.metadata['height']),content_type='video/mp4',extension='.video')
             if status.get('upload') and media['sha256'] != status['upload']['sha256']:
                 raise RuntimeError('uploaded_video_changed')
+
+
         save(phase='Loading local plate and vehicle attribute models')
-        engine = CombinedEngine.recognition(context, clock, directory, attributes=config['manufacturer'],
-            fps=source.metadata.get('fps') or 25, stop=stop,
-            source_id='video-sha256:'+media['sha256'] if media else None)
+
+
+        engine = CombinedEngine.recognition(context, clock, directory, attributes=config['manufacturer'], fps=source.metadata.get('fps') or 25, stop=stop, source_id='video-sha256:'+media['sha256'] if media else None)
+
+
         deadline = time.monotonic()+config['max_seconds'] if config.get('max_seconds') else float('inf')
         if config['source_kind']=='rtsp': source.deadline = deadline
+
+
         owned = OwnedRedis(os.environ.get('T1_REDIS_SERVER') or shutil.which('redis-server')).__enter__()
+        
+        
         codec = RecognitionCodec(org, identity_namespace)
         base_namespace = 'recognition-'+config['run_id'].replace('-','')[:24]
         namespace = base_namespace+'-e0'
         worker = RecognitionWorker(owned.client, codec, namespace)
         save(status='running', phase='Processing shared frames', models=engine.models,
              attributes_enabled=config['manufacturer'], rows=rows)
+
+
+        benchmark.mark('frame_loop_start')
+        # The main loop processes each frame :     
         while not stop.is_set():
             if time.monotonic() >= deadline: reason='time_limit'; break
             try: packet = source.read()
@@ -188,20 +233,24 @@ def run(directory):
             except InputStopped:
                 stop.set(); reason='controlled_stop'; break
             analyzed += 1
-            preview = packet.pixels.copy()
-            for box in boxes:
-                x1,y1,x2,y2 = box['bbox']; cv2.rectangle(preview,(x1,y1),(x2,y2),(145,230,180),2)
+            with benchmark.span('preview.prepare'):
+                preview = packet.pixels.copy()
+                for box in boxes:
+                    x1,y1,x2,y2 = box['bbox']; cv2.rectangle(preview,(x1,y1),(x2,y2),(145,230,180),2)
             ok, image = cv2.imencode('.jpg',preview)
-            if ok:
-                temp=directory/'preview.tmp'; temp.write_bytes(image.tobytes()); temp.chmod(0o600); temp.replace(directory/'preview.jpg')
-            with (directory/'analyzed-source.jsonl').open('a') as out:
-                out.write(json.dumps(dict(frame_index=packet.receipt.frame_index,utc=packet.receipt.utc.isoformat(),
-                    monotonic=packet.receipt.monotonic,media_pts=packet.receipt.media_pts))+'\n')
+            if ok:    #this stores a .jpg image of the frame with bounding boxes drawn on it
+                with benchmark.span('preview.write'):
+                    temp=directory/'preview.tmp'; temp.write_bytes(image.tobytes()); temp.chmod(0o600); temp.replace(directory/'preview.jpg')
+            with benchmark.span('evidence.analyzed_source_log'):
+                with (directory/'analyzed-source.jsonl').open('a') as out:   #this stores a .jsonl file with the frame index, UTC timestamp, monotonic timestamp, and media PTS for each analyzed frame
+                    out.write(json.dumps(dict(frame_index=packet.receipt.frame_index,utc=packet.receipt.utc.isoformat(),
+                        monotonic=packet.receipt.monotonic,media_pts=packet.receipt.media_pts))+'\n')
             collect()
             counts=source.counts() if config['source_kind']=='rtsp' else dict(decoded_frames=source.decoded,sampling_skips=skips,overload_drops=0)
             save(frames=source.decoded, analyzed_frames=analyzed,**counts,
                 preview_revision=status.get('preview_revision',0)+1,
                 counters=dict(engine.calls,tracks=sequence,canonical_redis_deliveries=sequence))
+        benchmark.mark('frame_loop_end')
         if stop.is_set(): reason='controlled_stop'
         source.close()
         save(status='settling', phase='Settling recognition requests')
@@ -211,6 +260,7 @@ def run(directory):
         collect()
         state = 'stopped' if stop.is_set() else 'completed' if reason=='eof' else 'partial'
         commit_epoch()
+        benchmark.mark('settlement_delivery_end')
         status['counters'] = dict(engine.calls, tracks=sequence, canonical_redis_deliveries=sequence)
     except Exception as error:
         import traceback

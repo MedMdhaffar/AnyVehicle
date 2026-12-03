@@ -11,6 +11,7 @@ __pycache__/
 .coverage.*
 htmlcov/
 *.egg-info/
+.agents/
 
 # Private configuration (keep shareable templates)
 .env
@@ -64,3 +65,5 @@ models/
 .vscode/
 .DS_Store
 Thumbs.db
+
+AnyVehicle v3 — live 2-hour evaluation.pdf

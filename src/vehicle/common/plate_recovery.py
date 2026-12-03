@@ -64,39 +64,22 @@ class VehiclePlateRecovery:
             buffer = self.buffers.setdefault(sid,VehicleCandidates())
             safe = crop_detections(packet.pixels,[(*row['bbox'],1.0)],min_width=4,min_height=4)
             if safe:self._retain(buffer.vehicles,safe[0],packet.receipt,packet.pixels.shape,vehicles,'vehicle_observation')
-        trace = []
         for detection in detections:
             association = associate_plate(list(detection[:4]),vehicles)
             sid = association['selected_track_id']
-            decision = dict(bbox=list(detection[:4]),confidence=detection[4],association=association)
             if sid is not None:
                 safe = crop_detections(packet.pixels,[detection],min_width=4,min_height=4)
                 diag = self.diagnostics(sid)
                 if safe:
                     diag['eligible_crops'] = diag.get('eligible_crops',0)+1
-                    decision['retained'] = self._retain(self.buffers[sid].plates,safe[0],packet.receipt,packet.pixels.shape)
+                    self._retain(self.buffers[sid].plates,safe[0],packet.receipt,packet.pixels.shape)
                     if not self.buffers[sid].plates:diag['stopping_stage'] = 'crop_retention_limit'
-                decision['eligible_crop'] = bool(safe)
-            trace.append(decision)
-        tracked_crops = []
         for raw,bbox in annotations:
             association = associate_plate(list(bbox),vehicles)
             sid = association['selected_track_id']
-            tracked_crops.append(dict(track_id=raw,bbox=list(bbox),association=association))
             if sid is not None:
                 diag = self.diagnostics(sid)
                 diag['tracker_observations'] = diag.get('tracker_observations',0)+1
-        self.trace(dict(frame=packet.receipt.frame_index,detections=trace,tracked_crops=tracked_crops,
-            plate_tracks=[dict(track_id=s.track_id,candidates=s.candidate_count,
-                best_frame=s.best_frame,best_score=s.best_score,pending=s.pending is not None,
-                deferred=s.deferred_reason,attempts=len(s.attempts),
-                stable_observations=s.observations_since_best,border_contact=s.best_border_contact,
-                trigger=s.last_trigger_reason,recovery=bool(s.recovery_metadata)) for s in self.engine.plate.tracks.values()]))
-
-    def trace(self, value):
-        import json
-        with (self.engine.directory/'plate-decisions.jsonl').open('a') as stream:
-            stream.write(json.dumps(value,allow_nan=False)+'\n')
 
     def _detect_in_vehicle(self, sid, buffer):
         runner = self.engine.plate
@@ -119,8 +102,6 @@ class VehiclePlateRecovery:
                     self._retain(buffer.plates,PlateCrop(local.crop,bbox,local.confidence),
                         self.engine.receipts[vehicle.frame],vehicle.shape,origin='vehicle_crop')
             diag['fallback_eligible_crops'] = diag.get('fallback_eligible_crops',0)+recovered
-            self.trace(dict(vehicle=sid,stage='vehicle_crop_detection',frame=vehicle.frame,
-                source_bbox=list(vehicle.plate.bbox),detections=detections,eligible=recovered))
 
     def _submit(self, sid, candidate, trigger, previous=None):
         runner = self.engine.plate
@@ -134,9 +115,6 @@ class VehiclePlateRecovery:
         runner._submit(state,self.engine.context.run_id,trigger)
         diag = self.diagnostics(sid)
         diag['recovery_ocr_scheduled'] = diag.get('recovery_ocr_scheduled',0)+1
-        self.trace(dict(vehicle=sid,stage='ocr_scheduled',trigger=trigger,plate_track=raw,
-            frame=candidate.frame,source_bbox=list(candidate.plate.bbox),score=candidate.score,
-            **state.recovery_metadata))
 
     def prepare(self, sid, states):
         """Called after normal admission settles, before a vehicle can be emitted."""
@@ -147,14 +125,6 @@ class VehiclePlateRecovery:
             return True
         attempts = [a for s in states for a in s.attempts
                     if self.engine.plate_parents.get((s.track_id,a.crop_frame))==sid]
-        self.trace(dict(vehicle=sid,stage='closure_admission',attempts=len(attempts),
-            vehicle_crops=len(buffer.vehicles),
-            plate_tracks=[dict(track_id=s.track_id,candidates=s.candidate_count,
-                best_frame=s.best_frame,last_frame=s.last_frame,pending=s.pending is not None,
-                deferred=s.deferred_reason,trigger=s.last_trigger_reason,
-                stable_observations=s.observations_since_best,border_contact=s.best_border_contact,
-                recovery=bool(s.recovery_metadata)) for s in states],
-            retained=[dict(frame=c.frame,score=c.score,input_sha256=c.digest) for c in buffer.plates]))
         if any(a.result.recognition_status=='recognized' for a in attempts):return True
         diag = self.diagnostics(sid)
         if not attempts and not buffer.initial_checked:

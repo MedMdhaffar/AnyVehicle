@@ -20,7 +20,6 @@ from hashlib import sha256
 from decimal import Decimal
 import json
 from pathlib import Path
-import sqlite3
 import time
 
 from contracts.db1.reference import canonical_json_bytes
@@ -192,6 +191,7 @@ class ManufacturerLedger:
         self.stats = dict(observed=0, eligible=0, rejected={}, submitted=0, outcomes={})
         self.db = None
         if enabled:
+            import sqlite3  # Historical execution fence only; not the v4 runtime.
             path = Path(journal)
             require(path.parent.is_dir(), 'MISSING_JOURNAL', 'explicit existing journal directory required')
             self.db = sqlite3.connect(path)

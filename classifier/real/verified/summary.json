@@ -1,0 +1,22 @@
+{
+  "counts": {
+    "train": {
+      "normal": 48,
+      "rs_fcr": 1,
+      "official": 1,
+      "police": 1
+    },
+    "val": {
+      "normal": 17,
+      "official": 1,
+      "police": 1
+    },
+    "test": {
+      "normal": 18
+    }
+  },
+  "skipped": {},
+  "historical_run": "/home/intern/part-time/aziz/pipeline/vehicle/media/t1-console/e4b3a022-5531-4fc8-ac86-c24fddc6b185",
+  "holdout_run": "/home/intern/part-time/waycon-main/src/vehicle/media/t1-console/b55c8b6f-f758-4978-a188-5fb9ccbeea79",
+  "limitations": "Tiny rare-class support. Test recording contains only observed categories; no claim about rental or National Guard. Same-camera/vehicle independence beyond run IDs is unverified."
+}

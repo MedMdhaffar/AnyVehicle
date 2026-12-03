@@ -1,0 +1,112 @@
+{
+  "best_epoch": 1,
+  "classes": [
+    "rental",
+    "normal",
+    "rs_fcr",
+    "garde_nationale",
+    "police",
+    "official"
+  ],
+  "synthetic_test": {
+    "count": 96,
+    "accuracy": 0.3333333333333333,
+    "macro_f1": 0.1794871794871795,
+    "balanced_accuracy": 0.3333333333333333,
+    "nll": 1.7631491252077554,
+    "ece": 0.15274238664898615,
+    "temperature": 1.0,
+    "per_class": {
+      "rental": {
+        "precision": 0.25806451612903225,
+        "recall": 1.0,
+        "f1": 0.41025641025641024,
+        "support": 16
+      },
+      "normal": {
+        "precision": 0.5,
+        "recall": 1.0,
+        "f1": 0.6666666666666666,
+        "support": 16
+      },
+      "rs_fcr": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 16
+      },
+      "garde_nationale": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 16
+      },
+      "police": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 16
+      },
+      "official": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 16
+      }
+    },
+    "confusion": [
+      [
+        16,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        15,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        16,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        15,
+        0,
+        1,
+        0,
+        0,
+        0
+      ]
+    ]
+  },
+  "temperature": {
+    "value": 1.0,
+    "source": "none (no real validation crops)"
+  }
+}

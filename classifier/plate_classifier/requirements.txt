@@ -1,0 +1,16 @@
+# Training, evaluation and export of the plate classifier (Python 3.10+).
+# GPU server: install the CUDA build of torch/torchvision that matches the driver first,
+# e.g. pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+torch>=2.3
+torchvision>=0.18
+timm>=1.0
+numpy>=1.24
+pillow>=10.0
+onnx>=1.16
+onnxscript>=0.1        # only used if the newer torch.export-based ONNX exporter is needed
+# Use exactly one ONNX Runtime package per environment. Inside the AnyVehicle environment
+# keep its onnxruntime-gpu (it also provides the CPU provider) and skip this line.
+onnxruntime>=1.18
+pytest>=7
+
+# AnyVehicle runtime (the deploy/ folder) needs only: numpy, pillow, onnxruntime or onnxruntime-gpu.

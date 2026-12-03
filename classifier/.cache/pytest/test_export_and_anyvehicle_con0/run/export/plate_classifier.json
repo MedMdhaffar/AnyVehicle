@@ -1,0 +1,97 @@
+{
+  "format_version": 1,
+  "model_file": "plate_classifier.onnx",
+  "onnx_sha256": "6bc7efd52369487f27f0f13f67fff19cafedc75638c3faafd7f7cca0e42effdd",
+  "arch": "lcnet_050",
+  "classes": [
+    "rental",
+    "normal",
+    "rs_fcr",
+    "garde_nationale",
+    "police",
+    "official"
+  ],
+  "repo_labels": {
+    "rental": "kraa",
+    "normal": "tunis",
+    "rs_fcr": "nt",
+    "garde_nationale": "haras",
+    "police": "shorta",
+    "official": "idara"
+  },
+  "input": {
+    "name": "input",
+    "layout": "NCHW",
+    "dtype": "float32",
+    "channels": "RGB",
+    "range": [
+      0.0,
+      1.0
+    ],
+    "height": 64,
+    "width": 256,
+    "preprocess_version": 1,
+    "letterbox_pad_rgb": [
+      114,
+      114,
+      114
+    ],
+    "resize": "Pillow bilinear; keep aspect ratio; centre; never crop (deploy/preprocess.py)"
+  },
+  "outputs": {
+    "probs": "softmax(logits / temperature), shape (N, classes)",
+    "logits": "raw scores before temperature, shape (N, classes)"
+  },
+  "temperature": 1.0,
+  "temperature_source": "not calibrated",
+  "recommended": {
+    "min_probability": 0.6,
+    "min_margin": 0.0,
+    "note": "below either threshold the plate is reported as category_uncertain; tune with evaluate.py on real crops"
+  },
+  "split": {
+    "val_pct": 10.0,
+    "test_pct": 50.0
+  },
+  "training": {
+    "epoch": 1,
+    "dataset_sha256": null,
+    "versions": null,
+    "created_at": null
+  },
+  "export": {
+    "exporter": "torchscript",
+    "opset": 17,
+    "torch": "2.14.1+cu130",
+    "onnx": "1.22.0",
+    "onnxruntime": "1.32.0",
+    "created_at": "2026-12-02T03:28:00.264992+00:00",
+    "verification_inputs": "16 test crops from /home/intern/part-time/waycon-main/classifier/.cache/pytest/test_export_and_anyvehicle_con0/dataset"
+  },
+  "verification": [
+    {
+      "provider": "CPUExecutionProvider",
+      "batch": 1,
+      "max_abs_diff_probs": 1.4901161193847656e-08,
+      "max_abs_diff_logits": 1.0231815394945443e-12,
+      "top1_agreement": 1.0,
+      "passed": true
+    },
+    {
+      "provider": "CPUExecutionProvider",
+      "batch": 8,
+      "max_abs_diff_probs": 1.4901161193847656e-08,
+      "max_abs_diff_logits": 1.0516032489249483e-12,
+      "top1_agreement": 1.0,
+      "passed": true
+    },
+    {
+      "provider": "CPUExecutionProvider",
+      "batch": 16,
+      "max_abs_diff_probs": 1.4901161193847656e-08,
+      "max_abs_diff_logits": 1.0516032489249483e-12,
+      "top1_agreement": 1.0,
+      "passed": true
+    }
+  ]
+}

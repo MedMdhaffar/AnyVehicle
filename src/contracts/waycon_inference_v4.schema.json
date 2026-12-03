@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Waycon raw inference events v4 (not the historical v3 delivery envelope)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "org_id", "run_id", "camera_id", "track_id", "kind", "sequence", "body", "event_id"],
+  "properties": {
+    "schema_version": {"const": "waycon-inference-v4"},
+    "org_id": {"type": "string", "format": "uuid"},
+    "run_id": {"type": "string", "minLength": 1, "maxLength": 100},
+    "camera_id": {"type": "string", "minLength": 1, "maxLength": 100},
+    "track_id": {"type": "integer", "minimum": 0, "maximum": 9223372036854775807},
+    "kind": {"enum": ["run.started", "run.models", "track.opened", "attributes.inferred", "plate.inferred", "track.closed", "track.sealed", "run.ended"]},
+    "sequence": {"type": "integer", "minimum": 1, "maximum": 9223372036854775807},
+    "event_id": {"type": "string", "format": "uuid"},
+    "body": {"type": "object"}
+  },
+  "$comment": "Structural budgets and identity validation are enforced by shared_transport.decode_event. Track 0 is reserved for run events. Closed/sealed lifetimes retain v3 receipt identity. Model features are 12 x 128 float32 values; no image arrays. Detailed event bodies and the seal barrier are documented in docs/shared-runtime.md."
+}

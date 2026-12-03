@@ -1,0 +1,15 @@
+{
+  "total_plate_crops": 17,
+  "exact_pixel_matches_to_unambiguous_reviews": 17,
+  "correct": 17,
+  "accuracy": 1.0,
+  "true_class_counts": {
+    "normal": 17
+  },
+  "below_0_6": [
+    "24"
+  ],
+  "min_probability": 0.5122167256103759,
+  "max_probability": 0.9626728720496585,
+  "note": "Existing manual category reviews matched by identical decoded pixels, not by track ID alone. The 17 selected crops are a subset of the previously evaluated 18 evidence images from this run; this is not a new independent test."
+}

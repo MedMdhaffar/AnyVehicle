@@ -56,7 +56,9 @@ def inventory(mode):
     ffprobe=shutil.which('ffprobe')
     if not ffprobe:missing.append('Missing ffprobe executable; install FFmpeg for content-validated video uploads.')
     else:report['video_probe_executable']=ffprobe
-    if not redis:missing.append('Missing redis-server executable; install Redis or set T1_REDIS_SERVER.')
+    if mode == 'shared':
+        report['redis'] = 'Platform-owned; persistence checked through WAYCON_REDIS_URL.'
+    elif not redis:missing.append('Missing redis-server executable; install Redis or set T1_REDIS_SERVER.')
     else:
         report['redis_executable']=redis
         os.environ['T1_REDIS_SERVER']=redis

@@ -1,0 +1,29 @@
+[
+  {
+    "experiment": "stage1",
+    "best_epoch": 1,
+    "validation_count": 19,
+    "validation_correct": 17,
+    "validation_macro_f1": 0.5359477124183006,
+    "normal_only_test_count": 18,
+    "normal_only_test_correct": 15
+  },
+  {
+    "experiment": "lcnet-real-adapt",
+    "best_epoch": 5,
+    "validation_count": 19,
+    "validation_correct": 18,
+    "validation_macro_f1": 0.6571428571428571,
+    "normal_only_test_count": 18,
+    "normal_only_test_correct": 17
+  },
+  {
+    "experiment": "lcnet-diverse-real",
+    "best_epoch": 3,
+    "validation_count": 19,
+    "validation_correct": 19,
+    "validation_macro_f1": 1.0,
+    "normal_only_test_count": 18,
+    "normal_only_test_correct": 18
+  }
+]

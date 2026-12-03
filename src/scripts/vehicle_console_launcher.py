@@ -56,7 +56,7 @@ def listening(port):
 
 
 def database_matches(state, *, port=None):
-    if state.get('mode')=='console-only':return True
+    if state.get('mode') in ('console-only','shared'):return True
     database=state.get('database',{})
     owned=os.environ.get('WAYCON_POSTGRES_MODE','owned')=='owned'
     return (bool(database.get('launcher_owned',False))==owned and database.get('host')=='127.0.0.1'
@@ -97,10 +97,13 @@ def main(argv=None):
     global URL, API
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--console-only', action='store_true', help='Explicitly run without PostgreSQL delivery')
+    parser.add_argument('--console-only', action='store_true', help='Compatibility flag; PostgreSQL delivery now belongs to independent platform services')
     parser.add_argument('--stop', action='store_true', help='Ask the existing launcher to drain and stop only its owned services')
-    parser.add_argument('--check', action='store_true', help='Check prerequisites and disposable delivery, then retire probes without starting web services')
+    parser.add_argument('--check', action='store_true', help='Check shared-producer prerequisites without starting web services')
     args = parser.parse_args(argv)
+    # The console supervises only UI/inference. Platform Redis, PostgreSQL and
+    # CPU consumers have independent lifetimes and are never provisioned here.
+    args.console_only = True
     from vehicle.common.console_stack import configure, identity
     from vehicle.common.console_runs import atomic_json
     configure(load_dsn=False)
@@ -108,7 +111,7 @@ def main(argv=None):
     
     os.environ['WAYCON_API_PROXY']=API.rstrip('/')
     
-    os.environ.update(T1_CONSOLE_DB1='console-only' if args.console_only else 'fixture',
+    os.environ.update(T1_CONSOLE_DB1='shared',
                       PYTHONDONTWRITEBYTECODE='1',
                       YOLO_OFFLINE='true', YOLO_AUTOINSTALL='false', COLOR_AGENT_ENABLED='false',
                       PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK='True', OMP_NUM_THREADS='1',
@@ -145,8 +148,8 @@ def main(argv=None):
             raise RuntimeError('Run slot did not release; services were left running. Inspect the run status.')
         state = get(API+'api/t1/stack/')
         if args.check:raise RuntimeError('A launcher already uses this state directory; use a separate WAYCON_LAUNCHER_ROOT for independent checks.')
-        require_loopback_listener(api_port)
-        require_loopback_listener(web_port)
+        require_loopback_listener(int(API.split(':')[-1].rstrip('/')))
+        require_loopback_listener(int(URL.split(':')[-1].rstrip('/')))
         if state['stack_id'] != identity() or state['mode'] != os.environ['T1_CONSOLE_DB1']:
             raise RuntimeError('Existing launcher uses a different console root or mode.')
         if state['mode'] == 'fixture' and not state['full_stack_ready']:
@@ -191,7 +194,7 @@ def start_services(directory,args,postgres=None):
     os.environ['WAYCON_LAUNCHER_DRAIN'] = str(drain)
     os.environ['WAYCON_PREFLIGHT'] = str(directory/'preflight.json')
     # Run preflight in a short-lived process: the supervisor must not retain CUDA.
-    tell('Checking CUDA, local artifacts, run-owned Redis and the requested DB1 mode…')
+    tell('Checking CUDA, local artifacts and shared Redis persistence…')
     with (directory/'preflight.log').open('wb') as log:
         result = subprocess.run([sys.executable, '-B', __file__, '--preflight', str(directory), os.environ['T1_CONSOLE_DB1']],
                                 stdout=log, stderr=log)
@@ -203,14 +206,14 @@ def start_services(directory,args,postgres=None):
     report=json.loads((directory/'preflight.json').read_text())
     os.environ['WAYCON_MANUFACTURER_AVAILABLE']='1' if report['manufacturer']['available'] else '0'
     if args.check:
-        tell('Prerequisite and disposable-delivery checks passed. Owned probes will stop; no video or camera was opened.')
+        tell('Producer prerequisites passed. Independent consumer/database recovery requires separate checks.')
         return 0
     if (directory/'stop-request').exists():
         tell('Stop requested during startup. Owned probes will retire; no web services were started.')
         return 0
-    tell('CUDA, artifacts, run-owned Redis and requested DB1 mode verified.')
+    tell('CUDA, artifacts and shared Redis persistence verified.')
     if args.console_only:
-        tell('CONSOLE-ONLY MODE: full stack is not ready; PostgreSQL delivery is disabled explicitly.')
+        tell('Shared delivery: plate and attribute services run independently of this console.')
     node = os.environ.get('WAYCON_NODE') or shutil.which('node')
     children, logs, owned = [], [], []
     followers = []

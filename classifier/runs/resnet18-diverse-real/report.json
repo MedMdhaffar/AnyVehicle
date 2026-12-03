@@ -1,0 +1,357 @@
+{
+  "best_epoch": 16,
+  "classes": [
+    "rental",
+    "normal",
+    "rs_fcr",
+    "garde_nationale",
+    "police",
+    "official"
+  ],
+  "synthetic_test": {
+    "count": 6614,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "balanced_accuracy": 1.0,
+    "nll": 0.042477856299435186,
+    "ece": 0.04158612981197583,
+    "temperature": 1.0,
+    "per_class": {
+      "rental": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1067
+      },
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1093
+      },
+      "rs_fcr": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1090
+      },
+      "garde_nationale": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1108
+      },
+      "police": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1128
+      },
+      "official": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1128
+      }
+    },
+    "confusion": [
+      [
+        1067,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1093,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1090,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1108,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1128,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1128
+      ]
+    ]
+  },
+  "real_val_uncalibrated": {
+    "count": 19,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "balanced_accuracy": 1.0,
+    "nll": 0.04565281182543625,
+    "ece": 0.04456061594600211,
+    "temperature": 1.0,
+    "per_class": {
+      "rental": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 17
+      },
+      "rs_fcr": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "garde_nationale": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "police": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1
+      },
+      "official": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1
+      }
+    },
+    "confusion": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        17,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    ]
+  },
+  "real_val": {
+    "count": 19,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "balanced_accuracy": 1.0,
+    "nll": 0.04565281182543625,
+    "ece": 0.04456061594600211,
+    "temperature": 1.0,
+    "per_class": {
+      "rental": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "normal": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 17
+      },
+      "rs_fcr": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "garde_nationale": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "support": 0
+      },
+      "police": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1
+      },
+      "official": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "support": 1
+      }
+    },
+    "confusion": [
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        17,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1
+      ]
+    ]
+  },
+  "real_val_abstention": [
+    {
+      "threshold": 0.5,
+      "coverage": 1.0,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.6,
+      "coverage": 1.0,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.7,
+      "coverage": 1.0,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.8,
+      "coverage": 1.0,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.9,
+      "coverage": 1.0,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.95,
+      "coverage": 0.8421052631578947,
+      "accuracy_on_kept": 1.0,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    },
+    {
+      "threshold": 0.99,
+      "coverage": 0.0,
+      "accuracy_on_kept": null,
+      "errors_kept": 0,
+      "errors_rejected": 0
+    }
+  ],
+  "temperature": {
+    "value": 1.0,
+    "source": "none (only 19 real crops; need 50)"
+  }
+}

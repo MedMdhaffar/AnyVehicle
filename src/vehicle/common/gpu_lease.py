@@ -1,4 +1,4 @@
-"""One inference host across console and manufacturer CLI, independent of browser."""
+"""One inference host the console, independent of browser."""
 import fcntl
 import os
 from pathlib import Path

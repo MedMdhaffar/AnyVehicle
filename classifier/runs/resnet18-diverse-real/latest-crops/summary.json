@@ -1,0 +1,31 @@
+{
+  "checkpoint": "/home/intern/part-time/waycon-main/classifier/runs/resnet18-diverse-real/best.pt",
+  "checkpoint_epoch": 16,
+  "checkpoint_sha256": "a755c1ba522fc21977c788a894aaa625b66ad7173c3f608b08f269a05376e064",
+  "crops": "/home/intern/part-time/waycon-main/src/vehicle/media/t1-console/08c33301-0c4b-4aaf-97c2-a89aac039b27/crops",
+  "count": 121,
+  "device": "cpu",
+  "temperature": 1.0,
+  "threshold": 0.6,
+  "predicted_counts": {
+    "normal": 109,
+    "rs_fcr": 5,
+    "official": 5,
+    "police": 2
+  },
+  "accepted_counts": {
+    "normal": 106,
+    "rs_fcr": 5,
+    "official": 3,
+    "police": 1
+  },
+  "below_threshold": 6,
+  "old_predictions_matched_by_pixels": 121,
+  "disagreements_with_old": 29,
+  "category_review_verdicts": {
+    "UNREVIEWED": 124
+  },
+  "accuracy": null,
+  "note": "No human ground truth supplied; previous model predictions are not ground truth. Threshold 0.6 is provisional, not calibrated on real crops. Timing includes image loading, preprocessing, inference and pixel matching, excludes model loading.",
+  "processing_seconds": 3.190708402000382
+}

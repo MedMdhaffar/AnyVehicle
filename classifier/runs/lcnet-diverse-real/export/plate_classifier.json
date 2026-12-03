@@ -1,0 +1,102 @@
+{
+  "format_version": 1,
+  "model_file": "plate_classifier.onnx",
+  "onnx_sha256": "2e047963e0a4e6c37c79aade2679535734e867bfa5290ef4dd4bcff04b63371b",
+  "arch": "lcnet_050",
+  "classes": [
+    "rental",
+    "normal",
+    "rs_fcr",
+    "garde_nationale",
+    "police",
+    "official"
+  ],
+  "repo_labels": {
+    "rental": "kraa",
+    "normal": "tunis",
+    "rs_fcr": "nt",
+    "garde_nationale": "haras",
+    "police": "shorta",
+    "official": "idara"
+  },
+  "input": {
+    "name": "input",
+    "layout": "NCHW",
+    "dtype": "float32",
+    "channels": "RGB",
+    "range": [
+      0.0,
+      1.0
+    ],
+    "height": 64,
+    "width": 256,
+    "preprocess_version": 1,
+    "letterbox_pad_rgb": [
+      114,
+      114,
+      114
+    ],
+    "resize": "Pillow bilinear; keep aspect ratio; centre; never crop (deploy/preprocess.py)"
+  },
+  "outputs": {
+    "probs": "softmax(logits / temperature), shape (N, classes)",
+    "logits": "raw scores before temperature, shape (N, classes)"
+  },
+  "temperature": 1.0,
+  "temperature_source": "none (only 19 real crops; need 50)",
+  "recommended": {
+    "min_probability": 0.6,
+    "min_margin": 0.0,
+    "note": "below either threshold the plate is reported as category_uncertain; tune with evaluate.py on real crops"
+  },
+  "split": {
+    "val_pct": 10.0,
+    "test_pct": 10.0,
+    "rule": "sha1(group)[:8] as int % 10000 / 100 < test_pct -> test, < test+val -> val"
+  },
+  "training": {
+    "epoch": 3,
+    "dataset_sha256": "1e387fbdb8de26b9a10420f7b6ae055da30c9d05e1dacc3296d2ff09f3d9ca95",
+    "versions": {
+      "torch": "2.14.1+cu130",
+      "timm": "1.0.25",
+      "python": "3.11.15"
+    },
+    "created_at": "2026-12-02T03:38:08.257032+00:00"
+  },
+  "export": {
+    "exporter": "torchscript",
+    "opset": 17,
+    "torch": "2.14.1+cu130",
+    "onnx": "1.22.0",
+    "onnxruntime": "1.32.0",
+    "created_at": "2026-12-02T03:40:10.388512+00:00",
+    "verification_inputs": "32 test crops from dataset-diverse-v2"
+  },
+  "verification": [
+    {
+      "provider": "CPUExecutionProvider",
+      "batch": 1,
+      "max_abs_diff_probs": 2.384185791015625e-07,
+      "max_abs_diff_logits": 0.0001888275146484375,
+      "top1_agreement": 1.0,
+      "passed": true
+    },
+    {
+      "provider": "CPUExecutionProvider",
+      "batch": 8,
+      "max_abs_diff_probs": 2.5033950805664062e-06,
+      "max_abs_diff_logits": 0.0001888275146484375,
+      "top1_agreement": 1.0,
+      "passed": true
+    },
+    {
+      "provider": "CPUExecutionProvider",
+      "batch": 32,
+      "max_abs_diff_probs": 4.708766937255859e-06,
+      "max_abs_diff_logits": 0.0001888275146484375,
+      "top1_agreement": 1.0,
+      "passed": true
+    }
+  ]
+}

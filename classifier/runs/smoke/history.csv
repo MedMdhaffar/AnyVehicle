@@ -1,0 +1,2 @@
+epoch,lr,train_loss,train_acc,val_acc,val_f1,val_nll,real_acc,real_f1,real_nll,seconds
+1,0.001,4.268984794616699,0.3349609375,0.4816666666666667,0.37350885141837814,2.2011167631192823,,,,32.6
