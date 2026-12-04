@@ -22,8 +22,9 @@ Recorded video · RTSP cameras · Plate recognition · Vehicle attributes
 **Developed by Mohamed Mdhaffar and Mohamed Aziz Saoudi.**
 
 [Architecture](#system-architecture) · [Database schema](#database-schema) · [Evaluation](#evaluation-highlights) ·
-[Setup](#1-set-up-redis) · [Models](#3-download-and-place-recognition-models) ·
-[Technical report](docs/waycon_pipeline_technical_report.md) · [License](docs/LICENSE.md)
+[Run the system](#4-run-the-system) · [Setup](#setup-and-usage) · [Models](#3-download-and-place-recognition-models) ·
+[Benchmark](#benchmark-and-verify-delivery) · [Current schema and SQL audit](waycon-shared-delivery.html) ·
+[Technical report](docs/waycon_pipeline_technical_report.md) · [License](LICENSE.md)
 
 </div>
 
@@ -41,8 +42,8 @@ results for review and delivery to PostgreSQL.
 | Vehicle detection and tracking | Vehicle identities and frame-associated observations |
 | License plate recognition | Plate category and validated registration number |
 | Local LFM recognition | Manufacturer, exterior colour and vehicle body type |
-| Evidence and evaluation | Selected crops, previews, manual reviews and CSV exports |
-| Delivery and operations | Redis handoffs, database delivery state and controlled Stop |
+| Evidence | Selected crops and optional previews; historical evaluation/review exports remain available for recorded evaluation runs |
+| Delivery and operations | Shared persistent Redis, independent plate/attribute consumers, PostgreSQL receipts and controlled Stop |
 
 ## See it in action
 
@@ -66,8 +67,8 @@ workspace, with selected image evidence behind the results.
   monitor shows **2,092 MiB (approximately 2.04 GiB)** for the displayed worker
   process, supporting the project’s compact GPU-footprint positioning.
 - **A complete workflow in one console.** Recorded video and RTSP input,
-  recognition, evidence review, CSV export and PostgreSQL delivery work through
-  the same pipeline
+  recognition, selected evidence and independent PostgreSQL delivery. Historical
+  evaluation runs also support review and CSV export.
 
 ### GPU resource snapshot during analysis
 
@@ -82,9 +83,29 @@ of **2,092 MiB**.
 
 [Open the zoomable SVG](docs/architecture.svg) · [Original PNG](docs/architecture.png)
 
-*Vector redraw of the architecture supplied by the project team. The diagram presents the engine,
-Redis, logical recognition services, PostgreSQL and frontend as the main
-responsibilities.*
+*The illustration above is the original conceptual architecture. The flow below
+describes the implemented shared delivery path; it supersedes the illustration's
+legacy or proposed components.*
+
+```text
+MP4 / RTSP -> RecognitionEngine (GPU models, tracking, crop selection)
+                       |
+                       v
+       persistent Redis stream: waycon:{ORG_UUID}:inference:v4
+                       |
+          +------------+-------------+
+          v                          v
+ group waycon-plate-v4     group waycon-attributes-v4
+ CPU plate consumer       CPU attribute consumer
+          |                          |
+          +---- PostgreSQL ----------+
+               one original run
+               one vehicle per track
+               independent decisions, facts and acceptance receipts
+          |                          |
+       COMMIT -> XACK             COMMIT -> XACK
+          +---- XDEL after BOTH groups acknowledge ----+
+```
 
 1. **Input and orchestration.** The Django API admits a video or camera run and
    launches an owned worker. The engine receives decoded frames with frame
@@ -93,39 +114,48 @@ responsibilities.*
    lifetimes. The engine selects crops and executes plate detection, category
    recognition, registration OCR and local LFM attributes. Heavy models and pixels
    remain inside the engine boundary.
-3. **Redis message transport.** Settled scalar evidence travels through Redis
-   Streams and consumer groups. The recognition worker validates and aggregates
-   that evidence, then publishes database-delivery messages. Image evidence stays
-   in local files; Redis does not transport decoded image arrays.
-4. **DB1 and PostgreSQL.** DB1 is the project's analytical-data contract. A
-   separate CPU delivery process validates rows, resolves registrations and
-   commits vehicle and recognition facts to PostgreSQL before acknowledging
-   successful Redis deliveries. The current fixture path provisions isolated
-   PostgreSQL databases;.
-5. **Console and review.** React calls Django over HTTP for status, previews,
-   crops, controls and evaluation. The current UI polls the API; it does not
-   connect directly to PostgreSQL. Local SQLite stores hold evaluation/review
-   history and the delivery outbox, separately from PostgreSQL analytical facts.
+3. **Shared Redis transport.** Stable-ID v4 events contain identifiers, model
+   evidence and crop references. Both consumer groups receive the events.
+   Image arrays remain outside Redis. Redis is long-lived, uses persistent AOF
+   storage, and is not started or stopped by an inference run.
+4. **Independent CPU consumers.** Plate and attributes each read bounded batches,
+   validate identities and versions, and persist inbox evidence and decisions in
+   PostgreSQL. Each commits its own analytical facts and acceptance receipt before
+   XACK. Stable IDs and idempotent writes make retries after commit safe. An entry
+   is deleted only after both required groups acknowledge it.
+5. **Shared analytical parents.** On `track.sealed`, either service can create the
+   original run's vehicle parent. Plate can use class `unknown`; attributes later
+   enrich that same row. Neither service waits for the other's decision to deliver.
+6. **Console and storage.** React polls Django for compact status, progress,
+   controls and optional previews. The shared production path creates no SQLite
+   evaluation database or SQLite/file outbox. Historical evaluation and recovery
+   files remain preserved, but are not the current delivery mechanism.
 
-> **Implementation boundary:** the plate, manufacturer, colour and vehicle-type
-> responsibilities are logical services inside the shared recognition worker,
-> rather than separately deployed HTTP microservices. LFM provides the three
-> vehicle attributes in one shared inference. DeepStream, independent service
-> scaling, Redis Pub/Sub notifications, WebSocket delivery and Prometheus/Grafana
-> in the illustration are architectural extensions, not active capabilities
-> verified by this README.
+> **Implementation boundary:** heavy inference remains in one GPU producer; the
+> two independently launched consumers execute CPU decision/delivery rules, not
+> models. LFM provides manufacturer, colour and type in one inference and still
+> runs synchronously in the frame path. Early PostgreSQL parent creation on
+> `track.opened` and asynchronous VLM scheduling are not implemented. DeepStream,
+> WebSockets and Prometheus/Grafana in the original illustration are extensions.
+
+Current code entry points: [shared producer](src/vehicle/common/shared_recognition_run.py),
+[consumer command](src/scripts/recognition_service.py),
+[delivery](src/vehicle/common/shared_delivery.py), and
+[shared-parent adapter](src/vehicle/common/shared_db1_adapter.py).
 
 See the [technical report](docs/waycon_pipeline_technical_report.md) for the detailed
 process boundaries, message contracts, database relationships and failure paths.
-The report describes the checkout inspected on **25 November 2026**, before the
-subsequent workspace relocation and asset-path cleanup; its old filesystem paths
-are historical references. Use the setup/model paths in this README for this
-workspace.
+The report describes the checkout inspected on **25 November 2026** and includes
+the old SQLite/private-Redis architecture. Use this README for current startup
+and the [offline shared-delivery guide](waycon-shared-delivery.html) for diagrams
+and individually copyable read-only database checks.
 
 ## Database schema
 
 DB1 uses a PostgreSQL star schema for vehicle tracks, plate readings, colour and
-manufacturer/model recognition. The detailed diagram below is exported directly
+manufacturer/model recognition. The [current schema and SQL audit](waycon-shared-delivery.html)
+includes shared-parent delivery and the runtime namespaces. The historical
+diagram below is exported directly
 from the supplied [Vehicle Star Schema HTML](src/db1_contract/Vehicle%20Star%20Schema%20%281%29.html),
 including all **16 tables**, column types, primary/foreign/unique keys, nullable
 fields and composite-key relationships.
@@ -148,9 +178,9 @@ interactive relationship highlighting.
 - **Relationship lines:** show parent/child cardinality; dashed purple links
   connect recognition results to the vehicle track using its run/track identity.
 
-This is a static export of the supplied HTML, checked to contain the same 16
-table names as the development DDL. It does not include the separate
-`db1_delivery` bookkeeping tables. The schema definitions are in
+This is a historical static export of the original 16-table development contract.
+It omits `waycon_runtime`, `db1_delivery`, service-group additions and the
+shared-parent migration. The original schema definitions are in
 [`01_shared.sql`](src/db1_contract/01_shared.sql) and
 [`02_vehicle.sql`](src/db1_contract/02_vehicle.sql); setup and ownership rules
 are in the [DB1 contract README](docs/db1_contract/README.md).
@@ -165,13 +195,20 @@ The platform owns these tables; the vehicle service references their keys.
 | `dim_lane` | `lane_key` (`smallint`) | Processing lane: `name`, `service`; vehicle processing uses the `vehicle` lane |
 | `dim_camera` | `camera_key` (`bigint`) | Versioned camera: `camera_id`, `org_id`, `name`, `site`, `stream`, `timezone`, `valid_from`, `valid_to`; null `valid_to` means current |
 | `dim_model` | `model_key` (`bigint`) | Versioned ML model: `model_name`, `version`, `task`, `registered_at` |
-| `dim_run` | `run_key` (`bigint`) | One pipeline start for one lane and camera: `run_id`, `org_id`, `lane_key`, `camera_key`, optional detector `model_key`, `service_version`, `source_kind`, `source_media_key`, `started_at`, `ended_at`, `end_reason` |
+| `dim_run` | `run_key` (`bigint`) | Original run: `run_id`, `org_id`, `lane_key`, `camera_key`, `detector_model_key` → `dim_model`; legacy `model_key` is a service-group reference and is NULL for shared runs; source and timing metadata |
 | `dim_date` | `date_key` (`int`, `yyyymmdd`) | Calendar attributes: `date`, `day_of_week`, `iso_week`, `month`, `quarter`, `year`, `is_weekend`, `is_holiday` |
-| `dim_class` | `class_key` (`smallint`) | Detector class: `name`, `class_group`; vehicle types use `class_group = 'vehicle'` |
-| `media_object` | `media_key` (`bigint`) | Object-storage registry: `org_id`, optional `run_key` and `camera_key`, `ts`, `kind`, `bucket`, `object_key`, `content_type`, `bytes`, `width`, `height`, `sha256` |
+| `dim_class` | `class_key` (`smallint`) | Class catalogue: `name`, `class_group`; vehicle types, including `unknown`, use `class_group = 'vehicle'` |
+| `media_object` | `media_key` (`bigint`) | Media registry: `org_id`, optional `run_key` and `camera_key`, `ts`, `kind`, `bucket`, `object_key`, `content_type`, `bytes`, `width`, `height`, `sha256` |
 
 A run's `source_kind` is `stream` or `file`; `source_media_key` references an input
-clip for file runs. Null `ended_at` means the run is still active.
+clip for file runs. Use producer status and the delivery checker to determine
+completion; a null PostgreSQL `ended_at` alone does not prove a run is active.
+
+`run_id` is the original UUID; `run_key` is its PostgreSQL surrogate key.
+`track_id` identifies a track within that run; `vehicle_id` is the parent row's
+surrogate key. `public` holds analytical facts and reference catalogues;
+`waycon_runtime` holds incoming evidence, decisions and per-service acceptance;
+`db1_delivery` retains earlier adapter compatibility and receipt history.
 
 ### Vehicle dimensions
 
@@ -200,8 +237,12 @@ The schema's main integrity rules are:
 - **Run consistency:** every fact's composite foreign key
   `(run_key, org_id, camera_key)` references `dim_run`, keeping its organization
   and camera consistent with the run.
-- **Vehicle identity:** `(run_key, track_id)` is unique in `fact_vehicle` and
-  links plate, colour and make recognitions to their vehicle track.
+- **Vehicle identity:** `(run_key, track_id)` is unique in `fact_vehicle`.
+  Plate, colour and make facts have an enforced composite foreign key
+  `(run_key, track_id, org_id, camera_key)` to that parent.
+- **Service groups:** shared runs and vehicle parents have NULL service group;
+  plate results retain group `1`, and attribute results retain group `2`, with
+  their model/group constraints. Plate delivery cannot reset an enriched class.
 - **Retry safety:** each fact's unique `uid` supports idempotent inserts.
 - **Time:** timestamps are absolute `timestamptz` values. The development
   contract sets `fact_vehicle.ts = first_ts` and derives `date_key` from the
@@ -214,11 +255,19 @@ The schema's main integrity rules are:
 - **Manufacturer/model consistency:** a manufacturer may be known without a car
   model. A car model requires its manufacturer, and the composite foreign key
   `(vehicle_model_key, manufacturer_key)` prevents mismatched pairs.
-- **Media references:** the DB1 schema stores images in MinIO/S3 and records
-  `(bucket, object_key)` in `media_object`. Facts reference media keys; database
-  media references are not URLs or local paths.
+- **Media references:** facts reference `media_object` keys. The current local
+  deployment retains original MP4 bytes under `media-objects/waycon-local-media/`
+  and records bucket/object locators; this is not an automatic MinIO/S3 upload.
+
+See [shared-parent migration and invariants](docs/shared-parent-delivery.md).
+The existing development database already has marker `shared-parent-delivery-v1`.
+Its migration is not idempotent: **do not reapply it** or replace historical data.
 
 ## Evaluation highlights
+
+These are historical reviewed evaluation results, not accuracy measurements of
+the current shared-delivery benchmark. New shared runs do not record exhaustive
+evaluation rows by default.
 
 The technical report analyzes [`waycon_video_12_fusion.csv`](docs/waycon_video_12_fusion.csv): **557 manually reviewed
 field predictions** from two runs, representing 128 distinct run/vehicle-lifetime
@@ -315,84 +364,56 @@ runs; do not average or sum the repeated per-class scores in the main CSV.
 
 ## Setup and usage
 
-This guide covers Redis, a fresh Python environment, consolidated Python
-dependencies, the bundled LFM runtime wheel and recognition model placement.
-CUDA/driver, Node.js and PostgreSQL setup instructions remain to be completed.
+For the configured machine, go directly to [Run the system](#4-run-the-system).
+The installation sections cover a fresh Python environment and model placement;
+they do not provision a database. Run commands from the repository root.
 
-The commands below assume Linux. Run them from the directory containing this
-README (`waycon-main/`). All project paths are relative to that directory:
+## 1. Shared Redis and PostgreSQL prerequisites
 
-```text
-waycon-main/
-├── requirements.txt
-├── docs/
-├── src/
-├── redis-8.2.11/
-└── wheel/
-    └── llama_cpp_python-0.4.6-cp311-cp311-linux_x86_64.whl
+Use the platform's long-lived Redis and PostgreSQL instances. Current development
+endpoints are Redis **127.0.0.1:6381** and PostgreSQL **127.0.0.1:5433**,
+database/user `intern`. **Port 6379 belongs to another service: do not touch it.**
+The console no longer needs `T1_REDIS_SERVER` or a per-run Redis executable.
+
+Redis startup checks require durable AOF storage and these server settings:
+
+```conf
+appendonly yes
+appendfsync always
+no-appendfsync-on-rewrite no
+maxmemory 1gb
+maxmemory-policy noeviction
 ```
 
-## 1. Set up Redis
+1 GiB is an example allocation; the runtime requires a positive memory limit.
+Reuse the configured server and its existing persistence directory. Do not start
+another server over that directory, flush Redis, trim the stream or reset groups.
+A directory named `runtime/redis-6380` does not establish the active server port;
+preserve the configured AOF directory regardless of its name.
 
-Waycon needs the Redis server executable to exchange recognition evidence and
-database-delivery messages. The console starts and stops its own private Redis
-instance during analysis; you do not need to start a separate Redis service.
+PostgreSQL 16 needs the platform analytical schema, runtime/delivery schemas,
+compatibility markers, grants and reference catalogues installed by its owner.
+The existing development database is already migrated. Normal startup never
+applies SQL migrations or creates a fixture database. Automatic registration
+inserts run, model and source-media metadata into existing tables. Organization,
+camera, lane, calendar and recognition catalogues must already exist, including
+`dim_class` entry `unknown` in class group `vehicle`.
 
-You need `wget`, `tar`, GNU Make and a C compiler/build toolchain to complete
-these steps.
-
-### Download and extract
-
-Download Redis 8.2.11 from the official release server:
+Every process must load the same local configuration:
 
 ```bash
-wget https://download.redis.io/releases/redis-8.2.11.tar.gz
-tar -xzf redis-8.2.11.tar.gz
+source runtime/waycon-dev.env
 ```
 
-If this version is already extracted and built in this workspace, skip directly
-to the environment-variable step.
+This supplies shared-runtime enablement, Redis endpoint, organization/camera
+identity, fixed UUID namespace, artifact root and a private DSN-file path. Do not
+print or commit credentials, the DSN file or credential-bearing Redis URLs.
+Keep the namespace fixed across restarts and retained artifacts available at the
+same absolute path for producer and consumers.
 
-### Build the server
-
-```bash
-make -C redis-8.2.11 redis-server
-```
-
-Verify the executable:
-
-```bash
-./redis-8.2.11/src/redis-server --version
-```
-
-The output should identify Redis version `8.2.11`. The executable is now located
-at:
-
-```text
-redis-8.2.11/src/redis-server
-```
-
-### Set the environment variable
-
-From `waycon-main/`, in the terminal where you will launch Waycon, run:
-
-```bash
-export T1_REDIS_SERVER="$PWD/redis-8.2.11/src/redis-server"
-```
-
-Verify the selected path:
-
-```bash
-"$T1_REDIS_SERVER" --version
-```
-
-`$PWD` resolves the workspace location so the variable remains valid if you change
-directories. No machine-specific path is hard-coded. The export applies to the
-current terminal and programs launched from it. Repeat it from `waycon-main/`
-when opening a new terminal or after relocating the workspace.
-
-The explicit `T1_REDIS_SERVER` environment variable takes precedence over the
-`redis_server` setting in `~/.config/waycon/console.json`.
+Normal deployments require a restricted PostgreSQL role with tenant protections.
+The configured `intern` superuser exception is development-only; its startup
+warning means this account does not enforce tenant isolation through RLS.
 
 ## 2. Create a Python environment and install requirements
 
@@ -657,27 +678,157 @@ performs the native model-loading checks; file presence alone does not prove GPU
 inference works. This guide's download URLs were checked against upstream listings,
 but the large model downloads were not rerun during the documentation update.
 
-## 4. Launch the console
+## 4. Run the system
 
-After the remaining project dependencies are configured, launch the console from
-the same terminal where you activated `waycon` and exported `T1_REDIS_SERVER`
-and `T1_CONSOLE_PYTHON`:
+Start PostgreSQL and the configured shared Redis service first, using their
+existing service configuration. If Redis runs in the foreground, it occupies a
+fourth terminal. The three application terminals below run the two consumers and
+the console; the console launches Django and Vite itself. Do not start duplicate
+consumers with the same consumer name.
+
+**Terminal 1 — plate consumer**
 
 ```bash
-./src/scripts/run_vehicle_console.sh
+cd /home/intern/part-time/waycon-main
+conda activate cuda-dev
+source runtime/waycon-dev.env
+python -B src/scripts/recognition_service.py --service plate --name plate-01
 ```
 
-Open the frontend URL printed by the launcher. Use `Ctrl+C` in the launcher
-terminal to request an owned shutdown.
+**Terminal 2 — attributes consumer**
 
-If startup reports `Missing redis-server executable`, repeat the export and check
-that `"$T1_REDIS_SERVER" --version` succeeds in that same terminal.
+```bash
+cd /home/intern/part-time/waycon-main
+conda activate cuda-dev
+source runtime/waycon-dev.env
+python -B src/scripts/recognition_service.py --service attributes --name attributes-01
+```
+
+**Terminal 3 — console**
+
+```bash
+cd /home/intern/part-time/waycon-main
+conda activate cuda-dev
+source runtime/waycon-dev.env
+export T1_CONSOLE_PYTHON="$(command -v python)"
+bash src/scripts/run_vehicle_console.sh
+```
+
+For a fresh installation using the `waycon` environment from section 2, replace
+`conda activate cuda-dev` with `conda activate waycon` in all three terminals.
+The interpreter export ensures the launcher uses that environment.
+
+The launcher checks CUDA, model assets and shared Redis persistence. By default,
+open **http://127.0.0.1:5173/**; Django serves the API at **http://127.0.0.1:8002/**.
+No video or camera starts automatically. Select a recording or RTSP source in the
+console and start one run. The console does not launch the independent consumers.
+
+A completed inference run means the producer finished, not that PostgreSQL
+delivery finished. Leave both consumers running while the backlog drains.
+`Ctrl+C` in the console requests an owned shutdown; shared Redis/PostgreSQL and
+independently launched consumers remain running. Stop each consumer in its own
+terminal when finished. Do not delete pending events to force completion.
+
+### Read the consumer status
+
+- `session_handled_events` counts events handled by this process since startup,
+  including lifecycle events. It is not a vehicle count; different session totals
+  do not establish missing results.
+- `lag` is group work not yet delivered; `pending` is delivered work awaiting ACK.
+- `stream_depth` is retained entries across both groups. It can remain positive
+  after one group catches up, until the other acknowledges.
+- Zero pending/lag and a drained stream indicate an idle transport. The checker
+  below verifies run-specific database decisions and receipts.
+- Repeated status lines with increasing `redis.read_wait` and no errors are normal
+  while waiting. Timers are cumulative and may overlap; their sum is not runtime.
+
+Registration errors require checking the requested catalogue/context against
+PostgreSQL. Do not invent mappings, rerun inference or reset Redis to bypass a
+failed event. The [offline SQL audit](waycon-shared-delivery.html) provides
+read-only checks for explicit run IDs, facts, evidence and missing receipts.
+
+### Benchmark and verify delivery
+
+Keep Redis, PostgreSQL and both CPU consumers running. The benchmark starts the
+real inference worker directly, so **the console/Django/Vite terminal is not
+needed**. Use the same environment, GPU allocation, models, source video and
+sampling as the saved baseline:
+
+```bash
+cd /home/intern/part-time/waycon-main
+conda activate cuda-dev
+source runtime/waycon-dev.env
+python -B src/scripts/benchmark_recognition.py \
+  --video '/home/intern/part-time/10.0.0.78_01_20261029165418543 - Trim.mp4' \
+  --out benchmarks/shared-delivery-gpu-002 \
+  --sample-every 1 --manufacturer --db1 off
+```
+
+`--out` must be a fresh directory; choose a new suffix if `002` exists. Preserve
+`benchmarks/step1-gpu-001` and `benchmarks/shared-delivery-gpu-001` for comparison.
+`--db1 off` is a compatibility flag for the old worker mode; it **does not disable**
+the independently running PostgreSQL consumers. Do not use fixture mode.
+
+After the producer returns, with both consumers still running:
+
+```bash
+python -B src/scripts/check_shared_run.py \
+  benchmarks/shared-delivery-gpu-002 \
+  --timeout 120
+```
+
+To recheck the saved baseline, use `benchmarks/shared-delivery-gpu-001` instead.
+The checker reads PostgreSQL and Redis without changing their state. It verifies
+producer counters, identical event/track evidence, service decisions, each
+service's acceptance receipts, shared vehicle parents and Redis ACKs. Success
+requires `database_complete`, `redis_ack_complete`, `delivery_complete`,
+`full_video_complete` and `benchmark_complete` to be true (exit code 0). A stopped
+partial video is not a completed benchmark. Publication records expire after
+seven days; missing records leave ACK proof incomplete.
+
+The saved `shared-delivery-gpu-001` run analyzed **1,412 frames**, with **137.18 s
+producer subprocess time**, **102.49 s frame-loop time** and **20.32 s model
+loading**. Its delivery audit reported 140 committed inputs per service, 31
+decisions and acceptance receipts per service, and 31 shared vehicle parents.
+These are one saved measurement and its audit, not guaranteed timings or an
+accuracy comparison. Producer time does not measure final PostgreSQL drain
+latency. Inspect `benchmark.json`, `benchmark-launch.json`, `workload.json` and
+`status.json` in each saved run directory.
+
+### Local storage and retention
+
+| Location | Purpose |
+|---|---|
+| `runtime/waycon-dev.env` | Local process configuration; source in every terminal |
+| `runtime/registrations/` | Run/model/media mappings and coordination locks; not a result outbox |
+| `runtime/redis-*/` | Redis persistence directories; retain the active server's configured AOF data |
+| `media-objects/waycon-local-media/` | Retained original MP4 bytes organized by organization, camera and source checksum |
+| `src/vehicle/media/t1-console/` | Default console run artifacts, selected crops, status and optional previews |
+| `benchmarks/<run>/` | Benchmark configuration, workload manifest, timings, status and evidence artifacts |
+
+Optional previews use a bounded background writer; production status is compact
+and throttled. Required selected evidence must remain available for pending
+delivery and media references. Identical source clips can be reused; RTSP does
+not create an original MP4 source copy. Legacy SQLite and recovery files belong
+to historical paths; preserve their history and recovery evidence.
 
 ## 5. Other dependencies
 
-CUDA/driver compatibility, Node.js and PostgreSQL setup instructions
-will be added here. Python dependencies do not install the Redis server, Node.js,
-PostgreSQL server or model assets. These steps alone do not complete installation.
+Python requirements do not install the NVIDIA driver, Redis, PostgreSQL, Node.js,
+FFmpeg tools or model assets. Use a CUDA-compatible driver and Node.js compatible
+with the installed Vite version. The benchmark requires `ffprobe` on PATH.
+For a fresh frontend installation, install locked dependencies before launch:
+
+```bash
+npm --prefix src/frontend ci
+```
+
+Database/Redis provisioning is an operator task, separate from application
+startup. See the [current schema and SQL audit](waycon-shared-delivery.html) and
+[shared-parent delivery notes](docs/shared-parent-delivery.md). The older
+[technical report](docs/waycon_pipeline_technical_report.md) and
+[performance baseline](docs/performance-baseline.md) retain historical context;
+do not use them to restore private Redis or SQLite delivery in shared mode.
 
 
 ---
