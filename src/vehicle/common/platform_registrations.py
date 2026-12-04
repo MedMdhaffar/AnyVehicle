@@ -18,7 +18,7 @@ def resolve(connection, evidence, bundle, *, org_id):
     return resolve_context(connection,unpack_life(evidence['life']).context,bundle,org_id=org_id)
 
 
-def resolve_context(connection, original, bundle, *, org_id):
+def resolve_context(connection, original, bundle, *, org_id, shared_parent=False):
     """Read exact DB1 registrations for one committed CPU decision bundle.
 
     Existing catalogue membership approves an exact name/key mapping. No fuzzy
@@ -46,7 +46,8 @@ def resolve_context(connection, original, bundle, *, org_id):
         cursor.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY')
         cursor.execute("SELECT set_config('app.org_id',%s,true)", (str(original.org_id),))
         cursor.execute("SELECT set_config('statement_timeout','10s',true)")
-        row = one(cursor, '''SELECT r.run_key,r.org_id,r.run_id,r.lane_key,
+        detector_column = 'detector_model_key' if shared_parent else 'model_key'
+        row = one(cursor, f'''SELECT r.run_key,r.org_id,r.run_id,r.lane_key,
             r.source_kind,r.source_media_key,r.started_at,r.service_version,
             c.camera_key,c.camera_id,c.timezone,c.valid_from,c.valid_to,
             l.name AS lane_name,l.service AS lane_service,
@@ -54,7 +55,7 @@ def resolve_context(connection, original, bundle, *, org_id):
             FROM public.dim_run r
             JOIN public.dim_camera c ON c.camera_key=r.camera_key AND c.org_id=r.org_id
             JOIN public.dim_lane l ON l.lane_key=r.lane_key
-            JOIN public.dim_model m ON m.model_key=r.model_key
+            JOIN public.dim_model m ON m.model_key=r.{detector_column}
             WHERE r.org_id=%s AND r.run_id=%s AND c.camera_id=%s''',
             (original.org_id,original.run_id,original.camera.camera_id),
             'registered_run_missing_or_ambiguous')

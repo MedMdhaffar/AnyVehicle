@@ -37,14 +37,17 @@ class Database:
         self.statements.append(query);self.rows=[]
         if query.startswith('SET ') or 'SELECT set_config' in query or 'pg_advisory_xact_lock' in query:return
         if 'INSERT INTO public.dim_model' in query:
-            name,version,task=parameters
-            self.models.setdefault((name,version),dict(model_key=100+len(self.models),task=task))
+            name,version,task,*group=parameters
+            self.models.setdefault((name,version),dict(model_key=100+len(self.models),task=task,
+                **(dict(models_id=group[0]) if group else {})))
         elif 'INSERT INTO public.media_object' in query:
             item=dict(zip(('org_id','camera_key','ts','kind','bucket','object_key','content_type','bytes','width','height','sha256'),parameters))
             self.media.setdefault((item['bucket'],item['object_key']),dict(item,media_key=101+len(self.media),run_key=None))
         elif 'INSERT INTO public.dim_run' in query:
-            item=dict(zip(('run_id','org_id','camera_key','lane_key','model_key','source_kind','source_media_key','started_at','service_version'),parameters))
+            columns=query.split('(',1)[1].split(')',1)[0].split(',')
+            item=dict(zip(columns,parameters))
             self.runs.setdefault(item['run_id'],dict(item,run_key=51+len(self.runs)))
+        elif 'FROM public.run_models' in query:self.rows=[dict(models_id=parameters[0])]
         elif 'FROM public.dim_camera' in query:self.rows=[dict(camera_key=41)]
         elif 'FROM public.dim_lane' in query:self.rows=[dict(lane_key=5)]
         elif 'FROM public.dim_model' in query:
@@ -53,10 +56,11 @@ class Database:
         elif 'FROM public.dim_run r' in query:
             item=self.runs.get(parameters[1])
             if item and item['org_id']==parameters[0] and parameters[2]==self.original.camera.camera_id:
-                name,version=next(key for key,value in self.models.items() if value['model_key']==item['model_key'])
+                detector_key=item.get('detector_model_key',item['model_key'])
+                name,version=next(key for key,value in self.models.items() if value['model_key']==detector_key)
                 self.rows=[dict(item,camera_id=self.original.camera.camera_id,camera_key=41,
                     timezone=self.original.camera.timezone,valid_from=self.original.camera.valid_from,valid_to=self.original.camera.valid_to,
-                    lane_name='vehicle',lane_service='vehicle_service',model_name=name,version=version,task=self.models[name,version]['task'])]
+                    lane_name='vehicle',lane_service='vehicle_service',model_key=detector_key,model_name=name,version=version,task=self.models[name,version]['task'])]
         elif 'FROM public.dim_run WHERE' in query:
             item=self.runs.get(parameters[1])
             if item and item['org_id']==parameters[0]:self.rows=[{key:value for key,value in item.items() if key not in ('run_id','run_key')}]
@@ -71,6 +75,21 @@ class Database:
 
 
 class AutomaticRegistrationTests(unittest.TestCase):
+    def test_shared_run_keeps_original_id_and_separate_detector_and_group_fields(self):
+        with tempfile.TemporaryDirectory() as root:
+            registrar,db,event,evidence,bundle=self.setup_run(root)
+            registrar=AutomaticRegistrations(registrar.settings,shared_parent=True)
+            result=registrar.started(db,event)
+            self.assertEqual(list(db.runs),['run'])
+            self.assertIsNone(db.runs['run']['model_key'])
+            self.assertEqual(db.runs['run']['detector_model_key'],result.run.detector.model_key)
+            self.assertEqual(db.models[next(iter(db.models))]['models_id'],2)
+            model=dict(model_name='plate',version=1,task='ocr')
+            key=registrar._model(db,model,group=1)
+            self.assertEqual(db.models['plate',1],dict(model_key=key,task='ocr',models_id=1))
+            with self.assertRaisesRegex(RegistrationUnavailable,'registered_model_identity_conflict'):
+                registrar._model(db,model,group=2)
+
     def setup_run(self, root, source='file'):
         evidence,bundle,_,tables,_=fixture(source)
         original=unpack_life(evidence['life']).context

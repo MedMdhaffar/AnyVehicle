@@ -81,8 +81,9 @@ def context_from_start(event):
 
 
 class AutomaticRegistrations:
-    def __init__(self, settings, directory=None):
+    def __init__(self, settings, directory=None, *, shared_parent=False):
         self.settings=settings
+        self.shared_parent=shared_parent
         self.directory=Path(directory) if directory is not None else settings.artifact_root/'runtime'/'registrations'
 
     def started(self, connection, event):
@@ -126,7 +127,7 @@ class AutomaticRegistrations:
                 lane=self._one(cursor,"SELECT lane_key FROM public.dim_lane WHERE name='vehicle' AND service='vehicle_service'",(),
                     'registered_vehicle_lane_missing')
                 detector=original.resolution.detector
-                detector_key=self._model(cursor,dict(model_name=detector.model_name,version=detector.version,task=detector.task))
+                detector_key=self._model(cursor,dict(model_name=detector.model_name,version=detector.version,task=detector.task),group=2)
                 media_key=None
                 if original.source_kind=='file':
                     if source is None or not source.get('source_media'):
@@ -154,19 +155,24 @@ class AutomaticRegistrations:
                 expected=dict(org_id=original.org_id,camera_key=camera['camera_key'],lane_key=lane['lane_key'],
                     model_key=detector_key,source_kind='file' if original.source_kind=='file' else 'stream',
                     source_media_key=media_key,started_at=original.started_at,service_version=original.service_version)
-                cursor.execute('''INSERT INTO public.dim_run(run_id,org_id,camera_key,lane_key,model_key,source_kind,source_media_key,started_at,service_version)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s) ON CONFLICT(run_id) DO NOTHING''',
-                    (original.run_id,*expected.values()))
-                stored=self._one(cursor,'''SELECT org_id,camera_key,lane_key,model_key,source_kind,source_media_key,started_at,service_version
+                if self.shared_parent:
+                    expected['model_key']=None
+                    expected['detector_model_key']=detector_key
+                columns=','.join(expected)
+                placeholders=','.join(['%s']*(len(expected)+1))
+                cursor.execute(f'''INSERT INTO public.dim_run(run_id,{columns})
+                    VALUES ({placeholders}) ON CONFLICT(run_id) DO NOTHING''',(original.run_id,*expected.values()))
+                stored=self._one(cursor,f'''SELECT {columns}
                     FROM public.dim_run WHERE org_id=%s AND run_id=%s''',(original.org_id,original.run_id),'registered_run_missing')
                 if stored!=expected:
                     raise RegistrationUnavailable('registered_run_context_conflict')
                 for fact in bundle['facts']:
                     delivery=fact['delivery']
                     if fact['row_kind']!='fact_vehicle':
-                        self._model(cursor,delivery['selected_attempt']['model'] if fact['row_kind']=='fact_plate_read' else delivery['model'])
+                        self._model(cursor,delivery['selected_attempt']['model'] if fact['row_kind']=='fact_plate_read' else delivery['model'],
+                            group=1 if fact['row_kind']=='fact_plate_read' else 2)
             # DB metadata must commit before its mapping is made visible.
-            current=resolve_context(connection,original,bundle,org_id=self.settings.org_id)
+            current=resolve_context(connection,original,bundle,org_id=self.settings.org_id,shared_parent=self.shared_parent)
             if path.exists():
                 previous=load(self.directory,original.run_id)
                 if replace(previous.run,date_keys=current.run.date_keys,provenance=current.run.provenance)!=current.run:
@@ -192,10 +198,17 @@ class AutomaticRegistrations:
         if len(rows)!=1:raise RegistrationUnavailable(code)
         return rows[0]
 
-    def _model(self, cursor, identity):
-        cursor.execute('''INSERT INTO public.dim_model(model_name,version,task) VALUES (%s,%s,%s)
-            ON CONFLICT(model_name,version) DO NOTHING''',tuple(identity[name] for name in ('model_name','version','task')))
-        stored=self._one(cursor,'''SELECT model_key,task FROM public.dim_model WHERE model_name=%s AND version=%s''',
+    def _model(self, cursor, identity, *, group=2):
+        columns='model_name,version,task';values=tuple(identity[name] for name in ('model_name','version','task'))
+        if self.shared_parent:
+            role={1:'license plate recognition',2:'vehicle recognition (manufacturer, color, and type)'}[group]
+            self._one(cursor,'SELECT models_id FROM public.run_models WHERE models_id=%s AND role=%s',
+                (group,role),'registered_service_group_missing')
+            columns+=',models_id';values+= (group,)
+        cursor.execute(f'''INSERT INTO public.dim_model({columns}) VALUES ({','.join(['%s']*len(values))})
+            ON CONFLICT(model_name,version) DO NOTHING''',values)
+        stored=self._one(cursor,f'''SELECT model_key,task{',models_id' if self.shared_parent else ''} FROM public.dim_model WHERE model_name=%s AND version=%s''',
             (identity['model_name'],identity['version']),'registered_model_missing')
-        if stored['task']!=identity['task']:raise RegistrationUnavailable('registered_model_identity_conflict')
+        if stored['task']!=identity['task'] or self.shared_parent and stored['models_id']!=group:
+            raise RegistrationUnavailable('registered_model_identity_conflict')
         return stored['model_key']

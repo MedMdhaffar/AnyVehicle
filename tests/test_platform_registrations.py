@@ -127,8 +127,8 @@ class PlatformRegistrationTests(unittest.TestCase):
         tables['dim_run']=[]
         settings=SimpleNamespace(org_id=ORG,namespace=NS,artifact_root=__import__('pathlib').Path('/tmp'))
         state=SimpleNamespace(connection=connection,allow_development_intern=False,
-            joined=lambda event:dict(evidence=evidence,bundle=bundle),run_source=lambda event:None)
-        delivery=ProductionDelivery(settings,state)
+            decision=lambda service,event:(evidence,dict(bundle=bundle,attributes=evidence['attributes'])),run_source=lambda event:None)
+        delivery=ProductionDelivery(settings,state,service='attributes')
         consumer=SharedConsumer.__new__(SharedConsumer)
         from vehicle.common.runtime_metrics import RuntimeMetrics
         event=dict(event_id='test-event',kind='track.sealed',run_id='run',camera_id='camera',track_id=1)

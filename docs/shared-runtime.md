@@ -385,6 +385,26 @@ Verify facts appear before run.ended (for tracks that settle early), then:
 python -B src/scripts/check_shared_run.py benchmarks/shared-delivery-gpu-001 --timeout 120
 ```
 
+Run the checker after the producer command returns, with both consumers still
+running. It reads PostgreSQL in a consistent read-only snapshot per poll and
+checks the new `waycon_runtime.service_acceptance` receipts for **each** service;
+it does not expect historical joined acceptances. Exact event/digest and
+track/camera identities must agree, every decision must have its own receipt,
+and both services must resolve the same shared run and vehicle parents.
+
+Redis ACK verification is scoped to that run's published events, using retained
+publication IDs and each group's delivered position/pending list. Unrelated
+runs' backlog does not block this check. Missing publication records (which
+expire after seven days) cannot prove ACK and leave verification incomplete.
+The checker never reads model payloads from Redis or changes stream/group state.
+
+The JSON report distinguishes `database_complete`, `redis_ack_complete`, and
+`delivery_complete` from `benchmark_complete`. Exit code 0 requires a completed
+MP4 at EOF with `full_video_complete=true` and fully committed/acknowledged
+delivery. Stopped/partial runs can have drained delivery but exit 1, as do failed
+runs and timeouts. `database_checks` explains failed database conditions. This
+is a completion check, not a measurement of end-to-end time from producer start.
+
 Never reuse baseline/output directories. MP4/RTSP console starts use exactly the
 same producer. Validate a real RTSP start/Stop, outage and queued late work too.
 
@@ -396,6 +416,7 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_runtime_registration.py' -v
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_shared_producer.py' -v
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_recognition_benchmark.py' -v
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_shared_run_check.py' -v
 WAYCON_TEST_PG_BIN=/usr/lib/postgresql/16/bin \
 WAYCON_TEST_REDIS_SERVER="$PWD/redis-8.2.11/src/redis-server" \
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_shared_recovery.py' -v

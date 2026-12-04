@@ -106,6 +106,28 @@ class SharedRuntimeTests(unittest.TestCase):
                     self.assertEqual(Path(result.crop_path).as_uri(),reference['uri'])
                     self.assertFalse(list(Path(directory).rglob('*.jsonl')))
 
+    def test_replay_decoded_numbers_with_multiple_references_per_category(self):
+        from hashlib import sha256
+        from contracts.db1.reference import canonical_json_bytes, strict_loads
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ,{'WAYCON_ARTIFACT_ROOT':directory}):
+            result,configuration=plate_result(directory,raw_visual=True)
+            gallery=Path(directory)/'reference-index.npz'
+            with np.load(gallery) as payload:
+                vectors=payload['embeddings']
+            np.savez_compressed(gallery,embeddings=np.vstack((vectors,vectors[0])))
+            metadata=json.loads(gallery.with_suffix('.json').read_text())
+            metadata['references'].append(dict(id='3',category='tunis'))
+            gallery.with_suffix('.json').write_text(json.dumps(metadata))
+            attempt=dict(result=result.model_dump(mode='json'))
+            inference=attempt['result']['evidence']['inference_trace'][0]['value']['inference']
+            inference['gallery'].update(sha256=sha256(gallery.read_bytes()).hexdigest(),
+                metadata_sha256=sha256(gallery.with_suffix('.json').read_bytes()).hexdigest())
+            decoded=strict_loads(canonical_json_bytes(attempt))
+            replayed=replay_plate(decoded,vars(configuration),require_raw_visual=True)['result']
+            self.assertEqual(replayed['predicted_category'],'tunis')
+            self.assertEqual(replayed['normalized_number'],result.normalized_number)
+            self.assertEqual(replayed['recognition_status'],result.recognition_status)
+
     def test_required_memory_spill_is_lossless_and_released(self):
         with tempfile.TemporaryDirectory() as directory:
             store=RequiredCropStore(directory,max_bytes=12)

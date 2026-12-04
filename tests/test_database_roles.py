@@ -49,7 +49,7 @@ class DatabaseRoleTests(unittest.TestCase):
                 if enabled:state.check()
                 else:
                     with self.assertRaises(InvalidAcceptance):state.check()
-                delivery=ProductionDelivery(settings,state,'/unused')
+                delivery=ProductionDelivery(settings,state,'/unused',service='plate')
                 self.assertIs(delivery.adapter.allow_development_intern,enabled)
 
     def test_adapter_default_is_strict_and_non_boolean_flags_are_rejected(self):

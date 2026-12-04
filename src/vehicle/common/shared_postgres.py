@@ -45,11 +45,13 @@ class PostgresState:
 
     def check_delivery_tables(self):
         with self.connection.cursor() as cursor:
-            require_tables(cursor,tuple('db1_delivery.'+name for name in
+            require_tables(cursor,('waycon_runtime.delivery_compatibility','waycon_runtime.service_acceptance')+tuple('db1_delivery.'+name for name in
                 ('compatibility','acceptance','row_receipt')) + tuple('public.'+name for name in
                 ('dim_org','dim_camera','dim_lane','dim_model','dim_run','dim_class','dim_date',
                  'dim_colour','dim_plate_category','dim_manufacturer','media_object',
                  'fact_vehicle','fact_vehicle_colour','fact_plate_read','fact_vehicle_make')))
+            cursor.execute('SELECT version FROM waycon_runtime.delivery_compatibility WHERE singleton=true')
+            if cursor.fetchone()!=('shared-parent-delivery-v1',):raise RuntimeError('shared_parent_migration_required')
 
     def transaction(self):
         return self.connection.transaction()
@@ -135,6 +137,17 @@ class PostgresState:
             from .shared_rules import combine,join_bundles
             return dict(evidence=combine(json_value(rows[0][2]), results['plate'], results['attributes']),
                         bundle=join_bundles(results['plate'],results['attributes']))
+
+    def decision(self,service,event):
+        """Read only this service's committed decision; never wait for its peer."""
+        with self.connection.transaction(),self.connection.cursor() as cursor:
+            self._tenant(cursor)
+            cursor.execute('''SELECT evidence::text,result::text FROM waycon_runtime.results
+                WHERE org_id=%s AND service=%s AND run_id=%s AND camera_id=%s AND track_id=%s''',
+                (self.org,service,event['run_id'],event['camera_id'],event['track_id']))
+            row=cursor.fetchone()
+            if row is None:raise ValueError('committed_service_decision_missing')
+            return json_value(row[0]),json_value(row[1])
 
     def accepted(self, event, proposed=None):
         """Freeze the fully resolved adapter projection before its fact commit."""

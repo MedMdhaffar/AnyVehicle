@@ -62,7 +62,7 @@ def main():
             state.check()
             state.check_delivery_tables()
             consumer = SharedConsumer(settings,args.service,args.name,state,
-                                      ProductionDelivery(settings,state,registrations))
+                                      ProductionDelivery(settings,state,registrations,service=args.service))
             next_report=0
             while not stop.is_set():
                 consumer.step()

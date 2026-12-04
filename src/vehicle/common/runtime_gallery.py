@@ -32,4 +32,4 @@ def match(inference):
     index=_load(str(path),gallery['sha256'],gallery['metadata_sha256'],signature)
     return index.match(np.asarray(inference['query'],dtype=np.float32).reshape(-1),
         exclude_ids=inference['exclude_reference_ids'],exclude_groups=inference['exclude_groups'],
-        tie_tolerance=inference['tie_tolerance'])
+        tie_tolerance=float(inference['tie_tolerance']))

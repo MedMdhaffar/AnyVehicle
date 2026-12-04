@@ -117,6 +117,7 @@ def require_database_roles(cursor, *, allow_development_intern=False):
 
 
 class DB1Adapter:
+    run_detector_column = 'model_key'
     def __init__(self, *, validation, lock_timeout_ms=2000, statement_timeout_ms=10000,
                  allow_development_intern=False):
         for timeout in (lock_timeout_ms, statement_timeout_ms):
@@ -214,7 +215,7 @@ class DB1Adapter:
         require(cursor.fetchall() == [(parent.camera.camera_key,)], ReferenceRejected, 'camera SCD2 resolution missing or ambiguous')
         run = one(cursor, 'dim_run', 'run_key', parent.run_key)
         equal_fields(run, dict(org_id=parent.org_id,run_id=parent.run_id,camera_key=parent.camera.camera_key,
-                    lane_key=parent.lane_key,model_key=parent.detector.model_key,source_kind=parent.source_kind,
+                    lane_key=parent.lane_key,**{self.run_detector_column:parent.detector.model_key},source_kind=parent.source_kind,
                     source_media_key=parent.source_media_key,started_at=parent.started_at,service_version=parent.service_version))
         lane = one(cursor, 'dim_lane', 'lane_key', parent.lane_key)
         equal_fields(lane,dict(name='vehicle',service='vehicle_service'))

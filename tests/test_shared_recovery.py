@@ -282,12 +282,17 @@ class PostgresRecoveryTests(unittest.TestCase):
         for name in ('01_shared.sql','02_vehicle.sql'):
             self.admin.execute((ROOT/'src/db1_contract'/name).read_text())
         self.admin.execute((ROOT/'src/tests/db1_integration/acceptance_proposal.sql').read_text())
+        self.admin.execute((ROOT/'tests/fixtures/platform_service_groups.sql').read_text())
+        self.admin.execute((ROOT/'src/contracts/shared_parent_delivery_v1.sql').read_text())
         adapter=DB1Adapter(validation=RecognitionCodec(ORG,NS).validation)
         self.admin.execute('INSERT INTO db1_delivery.compatibility(metadata) VALUES (%s)',(adapter.compatibility,))
         self.admin.execute('GRANT USAGE ON SCHEMA public,db1_delivery TO runtime_app')
         self.admin.execute('GRANT SELECT ON ALL TABLES IN SCHEMA public,db1_delivery TO runtime_app')
         self.admin.execute('GRANT INSERT ON public.dim_model,public.dim_run,public.media_object,public.fact_vehicle,public.fact_vehicle_colour,public.fact_plate_read,public.fact_vehicle_make,db1_delivery.acceptance,db1_delivery.row_receipt TO runtime_app')
         self.admin.execute('GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO runtime_app')
+        self.admin.execute('GRANT SELECT,INSERT ON waycon_runtime.service_acceptance TO runtime_app')
+        self.admin.execute('GRANT SELECT ON waycon_runtime.delivery_compatibility,public.run_models TO runtime_app')
+        self.admin.execute('GRANT UPDATE ON public.fact_vehicle TO runtime_app')
         self.admin.execute('INSERT INTO public.dim_org VALUES (%s,%s)',(ORG,'isolated test'))
         self.admin.execute('INSERT INTO public.dim_camera(camera_key,camera_id,org_id,timezone,valid_from) OVERRIDING SYSTEM VALUE VALUES (41,%s,%s,%s,%s)',
             (camera.camera_id,ORG,camera.timezone,camera.valid_from))
@@ -302,7 +307,7 @@ class PostgresRecoveryTests(unittest.TestCase):
         def make(service,name,hook=lambda phase:None):
             state=self.state()
             consumer=SharedConsumer(self.broker.settings,service,name,state,
-                ProductionDelivery(self.broker.settings,state),reclaim_ms=1,hook=hook)
+                ProductionDelivery(self.broker.settings,state,service=service),reclaim_ms=1,hook=hook)
             self.addCleanup(consumer.close);return consumer
         make('plate','plate').step();make('attributes','attributes').step()
         self.assertEqual(self.admin.execute('SELECT count(*) FROM public.dim_run').fetchone()[0],1)
@@ -316,8 +321,9 @@ class PostgresRecoveryTests(unittest.TestCase):
         self.assertEqual(self.broker.client.xpending(self.broker.settings.stream,GROUPS[1])['pending'],1)
         self.broker.stop(abrupt=True);self.broker.start();time.sleep(.01)
         make('attributes','replacement').step()
-        for table in ('public.fact_vehicle','db1_delivery.acceptance'):
-            self.assertEqual(self.admin.execute('SELECT count(*) FROM '+table).fetchone()[0],1)
+        self.assertEqual(self.admin.execute('SELECT count(*) FROM public.fact_vehicle').fetchone()[0],1)
+        self.assertEqual(self.admin.execute('SELECT count(*) FROM waycon_runtime.service_acceptance').fetchone()[0],2)
+        self.assertEqual(self.admin.execute('SELECT count(*) FROM db1_delivery.acceptance').fetchone()[0],0)
         self.assertEqual(self.broker.client.xlen(self.broker.settings.stream),0)
 
 
