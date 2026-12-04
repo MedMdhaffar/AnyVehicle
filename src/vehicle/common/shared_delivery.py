@@ -3,16 +3,21 @@ from .db1_adapter import TrustedTenant, DB1Adapter
 from .db1_consumer import NaturalConsumer
 from .db1_delivery import _pack, unpack_accepted
 from .recognition_transport import RecognitionCodec,ResolvedRecognitionCodec
-from .platform_registrations import load
+from .runtime_registration import AutomaticRegistrations
 
 
 class ProductionDelivery:
-    def __init__(self, settings, state, registrations):
+    def __init__(self, settings, state, registrations=None):
         self.settings, self.state, self.registrations = settings, state, registrations
         self.codec = RecognitionCodec(settings.org_id, settings.namespace)
-        self.adapter = DB1Adapter(validation=self.codec.validation)
+        self.registrar = AutomaticRegistrations(settings,registrations)
+        self.adapter = DB1Adapter(validation=self.codec.validation,
+            allow_development_intern=state.allow_development_intern)
 
     def __call__(self, event):
+        if event['kind']=='run.started':
+            self.registrar.started(self.state.connection,event)
+            return
         if event['kind'] != 'track.sealed':
             return
         joined = self.state.joined(event)
@@ -20,7 +25,7 @@ class ProductionDelivery:
             # This service's own committed aggregation state is sufficient for
             # its ACK. The second group's seal remains pending through fact commit.
             return
-        resolutions = load(self.registrations, event['run_id'])
+        resolutions = self.registrar.settled(self.state.connection,joined['evidence'],joined['bundle'],self.state.run_source(event))
         tenant = TrustedTenant(resolutions.run.org_id, 'platform-approved recognition registration')
         raw = self.state.accepted(event)
         if raw is None:

@@ -10,6 +10,8 @@ sys.path.insert(0,str(ROOT))
 def run(directory):
     from vehicle.common.runtime_guard import install
     install()
+    from vehicle.common.native_runtime import prepare
+    prepare()
     from vehicle.common.recognition_run import run as recognition_run
     return recognition_run(directory)
 

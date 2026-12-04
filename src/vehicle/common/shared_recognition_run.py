@@ -43,6 +43,7 @@ def run(directory):
     from .vehicle_observation import RunEnd
     from .runtime_metrics import RuntimeMetrics
     from .runtime_preview import PreviewWriter
+    from .runtime_registration import stage_source
     from . import recognition_benchmark as benchmark
     from .gpu_lease import GPULease
     from ..recognition.config import paths
@@ -125,8 +126,15 @@ def run(directory):
         source.__enter__()
         source_hash = RecognitionEngine._hash(config['source']) if config['source_kind']=='mp4' else None
         if status.get('upload') and source_hash != status['upload']['sha256']: raise RuntimeError('uploaded_video_changed')
-        publish('run.started',0,1,dict(source_kind=config['source_kind'],source_sha256=source_hash,
-            source_metadata=source.metadata,context=dict(started_at=now.isoformat(),camera_valid_from=camera.valid_from.isoformat()),
+        source_media=None
+        if source_hash:
+            with metrics.span('source.persist'):
+                source_media=stage_source(settings,config['source'],source_hash,camera.camera_id,source.metadata,
+                    status.get('upload',{}).get('content_type'))
+        publish('run.started',0,1,dict(source_kind=config['source_kind'],source_sha256=source_hash,source_media=source_media,
+            source_metadata=source.metadata,context=dict(started_at=now.isoformat(),camera_valid_from=camera.valid_from.isoformat(),
+                camera_valid_to=camera.valid_to.isoformat() if camera.valid_to else None,
+                camera_timezone=camera.timezone,service_version=context.service_version),
             detector=dict(model_name=detector.model_name,version=detector.version,task=detector.task),
             artifact_root=settings.artifact_root.as_uri(),manufacturer=config['manufacturer'],sample_every=every))
         save(True,phase='Loading inference models')

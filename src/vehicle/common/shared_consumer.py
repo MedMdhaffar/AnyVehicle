@@ -50,6 +50,7 @@ class SharedConsumer:
             self.hook('before_state_commit')
         self.hook('state_committed')
         for entry_id,event in events:
+            self.last_entry_id,self.last_event_id=entry_id,event['event_id']
             with self.metrics.span('postgres.delivery'): self.deliver(event)
             self.hook('committed_before_ack')
             with self.metrics.span('redis.ack'): acknowledge(self.client,self.settings,self.group,entry_id)

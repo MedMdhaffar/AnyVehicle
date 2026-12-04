@@ -87,6 +87,14 @@ def wait_ready(check, children):
     raise RuntimeError('Service readiness timed out; inspect the private launcher logs.')
 
 
+def console_ready(state):
+    # Shared consumers/database delivery have an independent lifetime. The
+    # console waits for its producer gate, not the retired fixture-stack flag.
+    if state['mode']=='shared':
+        return state.get('producer_enabled') is True and not state.get('error')
+    return state['mode']=='console-only' or bool(state.get('full_stack_ready'))
+
+
 def preflight(directory, mode):
     """Load the same local recognition engine used by console runs."""
     from vehicle.common.recognition_preflight import check
@@ -251,7 +259,7 @@ def start_services(directory,args,postgres=None):
                 raise RuntimeError('Configured API port belongs to another backend. It was left untouched.')
         else:
             spawn([sys.executable, '-B', str(ROOT/'vehicle/manage.py'), 'runserver', f'127.0.0.1:{api_port}', '--noreload'], 'django', ROOT)
-        wait_ready(lambda: matches(API) and (os.environ['T1_CONSOLE_DB1']=='console-only' or get(API+'api/t1/stack/')['full_stack_ready'])
+        wait_ready(lambda: matches(API) and console_ready(get(API+'api/t1/stack/'))
                    and isinstance(get(API+'api/t1/runs/')['runs'], list), children)
         if listening(web_port):
             require_loopback_listener(web_port)

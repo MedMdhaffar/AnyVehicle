@@ -5,25 +5,51 @@ from functools import partial
 from contracts.db1.reference import canonical_json_bytes, strict_loads
 from .shared_rules import project
 from .db1_rows import FrozenJSON
+from .db1_adapter import require_database_roles
 
 
 def json_value(text):
     return FrozenJSON.of(strict_loads(text)).value()
 
 
+class SchemaSetupRequired(RuntimeError):
+    def __init__(self, tables):
+        self.tables=tuple(tables)
+        super().__init__('database_schema_setup_required')
+
+
+def require_tables(cursor, tables):
+    missing=[]
+    for table in tables:
+        cursor.execute('SELECT to_regclass(%s)::text',(table,))
+        if cursor.fetchone()[0] is None:missing.append(table)
+    if missing:raise SchemaSetupRequired(missing)
+
+
 class PostgresState:
-    def __init__(self, connection, org, *, namespace, projection=None):
+    def __init__(self, connection, org, *, namespace, projection=None, allow_development_intern=False):
+        if type(allow_development_intern) is not bool:
+            raise ValueError('explicit boolean development role exception required')
+        self.allow_development_intern = allow_development_intern
         self.connection, self.org = connection, org
         self.projection = projection or partial(project,namespace=namespace)
 
     def check(self):
         with self.connection.cursor() as cursor:
+            require_tables(cursor,tuple('waycon_runtime.'+name for name in
+                ('compatibility','inbox','track_state','results','accepted')))
             cursor.execute('SELECT version FROM waycon_runtime.compatibility WHERE singleton=true')
             if cursor.fetchone() != ('waycon-inference-v4',):
                 raise RuntimeError('runtime_schema_not_installed')
-            cursor.execute('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user')
-            if cursor.fetchone() != (False, False):
-                raise RuntimeError('runtime_requires_normal_nobypassrls_role')
+            require_database_roles(cursor, allow_development_intern=self.allow_development_intern)
+
+    def check_delivery_tables(self):
+        with self.connection.cursor() as cursor:
+            require_tables(cursor,tuple('db1_delivery.'+name for name in
+                ('compatibility','acceptance','row_receipt')) + tuple('public.'+name for name in
+                ('dim_org','dim_camera','dim_lane','dim_model','dim_run','dim_class','dim_date',
+                 'dim_colour','dim_plate_category','dim_manufacturer','media_object',
+                 'fact_vehicle','fact_vehicle_colour','fact_plate_read','fact_vehicle_make')))
 
     def transaction(self):
         return self.connection.transaction()
@@ -37,7 +63,7 @@ class PostgresState:
         """Called inside the batch transaction. Never ACK from this method."""
         digest = sha256(raw).hexdigest()
         identity = (self.org, service, event['run_id'], event['camera_id'], event['track_id'])
-        lock = int.from_bytes(sha256(canonical_json_bytes(identity)).digest()[:8], 'big', signed=True)
+        lock = int.from_bytes(sha256(canonical_json_bytes(list(identity))).digest()[:8], 'big', signed=True)
         with self.connection.cursor() as cursor:
             self._tenant(cursor)
             cursor.execute('SELECT pg_advisory_xact_lock(%s)', (lock,))
@@ -60,6 +86,7 @@ class PostgresState:
                     raise ValueError('sealed_result_conflict')
             if sealed is None:
                 kind = event['kind']
+                if kind == 'run.started':state['run_source']=event['body']
                 if kind == 'track.closed': state['closed'] = True
                 if kind == ('plate.inferred' if service == 'plate' else 'attributes.inferred'):
                     # Bounds are independent of unbounded stream/run duration.
@@ -81,6 +108,20 @@ class PostgresState:
                            (*identity, canonical_json_bytes(state).decode()))
             cursor.execute('INSERT INTO waycon_runtime.inbox VALUES (%s,%s,%s,%s,%s,%s,%s)',
                 (self.org,service,event['event_id'],digest,event['run_id'],event['camera_id'],event['track_id']))
+
+    def run_source(self, event):
+        from .platform_registrations import RegistrationUnavailable
+        with self.connection.transaction(),self.connection.cursor() as cursor:
+            self._tenant(cursor)
+            cursor.execute('''SELECT state::text FROM waycon_runtime.track_state
+                WHERE org_id=%s AND run_id=%s AND camera_id=%s AND track_id=0''',
+                (self.org,event['run_id'],event['camera_id']))
+            sources=[json_value(row[0]).get('run_source') for row in cursor.fetchall()]
+            sources=[source for source in sources if source is not None]
+            if not sources:raise RegistrationUnavailable('registration_source_metadata_missing_rerun_required')
+            if any(canonical_json_bytes(source)!=canonical_json_bytes(sources[0]) for source in sources):
+                raise RegistrationUnavailable('registration_source_metadata_conflict')
+            return sources[0]
 
     def joined(self, event):
         with self.connection.transaction(), self.connection.cursor() as cursor:

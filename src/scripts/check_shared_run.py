@@ -18,7 +18,6 @@ def main():
     if not 0 < args.timeout <= 3600:parser.error('timeout must be in (0,3600]')
     from vehicle.common.console_stack import private_file
     from vehicle.common.shared_transport import SharedSettings
-    from vehicle.common.platform_registrations import load
     import psycopg
     settings=SharedSettings.from_env()
     dsn=private_file(os.environ['WAYCON_DATABASE_DSN_FILE']).read_text().strip()
@@ -46,9 +45,10 @@ def main():
                 committed=cursor.fetchone()[0]
                 facts=0
                 if tracks:
-                    registrations=load(os.environ['WAYCON_REGISTRATIONS_DIR'],config['run_id'])
-                    cursor.execute('SELECT count(*) FROM public.fact_vehicle WHERE org_id=%s AND run_key=%s',
-                        (settings.org_id,registrations.run.run_key))
+                    cursor.execute('''SELECT count(*) FROM public.fact_vehicle f
+                        JOIN public.dim_run r ON r.run_key=f.run_key AND r.org_id=f.org_id AND r.camera_key=f.camera_key
+                        JOIN public.dim_camera c ON c.camera_key=r.camera_key AND c.org_id=r.org_id
+                        WHERE r.org_id=%s AND r.run_id=%s AND c.camera_id=%s''',identity)
                     facts=cursor.fetchone()[0]
             report=dict(producer_status=status['status'],expected_events_per_group=expected,tracks=tracks,
                 committed_inputs=inbox,service_results=results,prepared_acceptances=prepared,

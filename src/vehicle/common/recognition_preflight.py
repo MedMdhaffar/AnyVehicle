@@ -11,6 +11,8 @@ from uuid import UUID
 def check(directory, mode):
     from .runtime_guard import install
     install()
+    from .native_runtime import prepare
+    prepare()
     from .console_runs import atomic_json
     from .console_stack import console_device
     from .gpu_lease import GPULease

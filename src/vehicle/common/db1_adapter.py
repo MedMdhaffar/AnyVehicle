@@ -104,14 +104,30 @@ def check_manufacturer_reference(cursor, manufacturer_key, vehicle_model_key):
                 'vehicle model manufacturer mismatch')
 
 
+def require_database_roles(cursor, *, allow_development_intern=False):
+    """Production roles stay unprivileged; explicit local exception is intern only."""
+    if type(allow_development_intern) is not bool:
+        raise ValueError('explicit boolean development role exception required')
+    cursor.execute('SELECT rolname,rolsuper,rolbypassrls FROM pg_roles WHERE rolname IN (current_user,session_user)')
+    roles = cursor.fetchall()
+    normal = bool(roles) and all(not superuser and not bypass for _,superuser,bypass in roles)
+    development = allow_development_intern and len(roles) == 1 and roles[0][0] == 'intern'
+    require(normal or development, InvalidAcceptance,
+            'normal NOBYPASSRLS session and execution role required; development exception permits intern only')
+
+
 class DB1Adapter:
-    def __init__(self, *, validation, lock_timeout_ms=2000, statement_timeout_ms=10000):
+    def __init__(self, *, validation, lock_timeout_ms=2000, statement_timeout_ms=10000,
+                 allow_development_intern=False):
         for timeout in (lock_timeout_ms, statement_timeout_ms):
             if type(timeout) is not int or not 1 <= timeout <= 60000:
                 raise ValueError('explicit bounded database timeout 1..60000 ms required')
         from .db1_rows import ContractValidation
         if not isinstance(validation,ContractValidation):
             raise ValueError('caller-loaded P1 validation required')
+        if type(allow_development_intern) is not bool:
+            raise ValueError('explicit boolean development role exception required')
+        self.allow_development_intern = allow_development_intern
         self.validation = validation
         self.lock_timeout_ms, self.statement_timeout_ms = lock_timeout_ms, statement_timeout_ms
         self.compatibility = canonical_json_bytes(dict(format='db1-delivery-receipts-v1',
@@ -353,10 +369,7 @@ class DB1Adapter:
                     cursor.execute("SELECT set_config('synchronous_commit','on',true)")
                     cursor.execute("SELECT set_config('lock_timeout',%s,true),set_config('statement_timeout',%s,true)",
                                    (str(self.lock_timeout_ms),str(self.statement_timeout_ms)))
-                    cursor.execute('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname IN (current_user,session_user)')
-                    roles=cursor.fetchall()
-                    require(bool(roles) and all(not superuser and not bypass for superuser,bypass in roles),
-                            InvalidAcceptance,'normal NOBYPASSRLS session and execution role required')
+                    require_database_roles(cursor, allow_development_intern=self.allow_development_intern)
                     cursor.execute("SELECT n.nspname,c.relname,c.relrowsecurity,c.relforcerowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE (n.nspname='public' AND c.relname=ANY(%s)) OR (n.nspname='db1_delivery' AND c.relname=ANY(%s))",
                                    (['dim_camera','dim_run','media_object',*KINDS],['acceptance','row_receipt']))
                     secured=cursor.fetchall()

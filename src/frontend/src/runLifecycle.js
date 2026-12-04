@@ -7,7 +7,10 @@ export function holdsActiveSlot(run) {
 
 export function cleanupLabel(run) {
   if (!run) return "";
-  if (run.cleanup && cleanupKeys.every((key) => run.cleanup[key] === true)) return "Resources released ✓";
+  const keys = run.runtime_version === "waycon-inference-v4"
+    ? ["preview", "decoder", "models", "redis_connection", "gpu_lease", ...(run.source_kind === "rtsp" ? ["private_camera"] : [])]
+    : cleanupKeys;
+  if (run.cleanup && keys.every((key) => run.cleanup[key] === true)) return "Resources released ✓";
   if (terminal.has(run.status) || run.cleanup) return "Cleanup needs attention";
   return "";
 }

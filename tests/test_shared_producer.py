@@ -33,7 +33,9 @@ class Source:
 
 class Engine:
     @staticmethod
-    def _hash(path):return 'a'*64
+    def _hash(path):
+        from hashlib import sha256
+        return sha256(Path(path).read_bytes()).hexdigest() if Path(path).is_file() else 'a'*64
     def __init__(self,context,clock,directory,**kwargs):
         self.lifecycle=VehicleLifecycle(context,clock)
         self.context=context

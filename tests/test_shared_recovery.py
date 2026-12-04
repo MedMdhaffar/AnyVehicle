@@ -270,22 +270,15 @@ class PostgresRecoveryTests(unittest.TestCase):
         """Real production adapter; setup is confined to this private cluster."""
         if not 160000 <= self.admin.info.server_version < 170000:
             self.skipTest('Analytical delivery requires PostgreSQL 16, not the installed server version')
-        from dataclasses import asdict, replace
+        from dataclasses import replace
         from vehicle.common.db1_adapter import DB1Adapter
         from vehicle.common.recognition_transport import RecognitionCodec
         from vehicle.common.redis_scalar.codec import unpack_life
-        from vehicle.common.db1_rows.records import Resolutions, RunResolution, Dimension, MediaResolution
         from vehicle.common.shared_delivery import ProductionDelivery
+        from vehicle.common.runtime_registration import stage_source
+        from hashlib import sha256
         evidence=closed_evidence();context=unpack_life(evidence['life']).context
         camera=replace(context.camera,camera_key=41)
-        detector=replace(context.resolution.detector,model_key=91)
-        date_key=int(context.started_at.astimezone(__import__('zoneinfo').ZoneInfo(camera.timezone)).strftime('%Y%m%d'))
-        run=RunResolution(context.org_id,context.run_id,51,camera,5,'vehicle',detector,'file',101,
-            context.started_at,context.service_version,(date_key,),'isolated test authority',False)
-        clip=MediaResolution(101,context.org_id,None,41,'run','camera',context.started_at,'clip',
-            'isolated-test','input.mp4','video/mp4',0,None,None,'a'*64,None,None,None)
-        resolutions=Resolutions(run=run,classes=(Dimension('unknown',11,True,'vehicle'),),
-            colours=(),plate_categories=(),models=(),media=(clip,),manufacturers=())
         for name in ('01_shared.sql','02_vehicle.sql'):
             self.admin.execute((ROOT/'src/db1_contract'/name).read_text())
         self.admin.execute((ROOT/'src/tests/db1_integration/acceptance_proposal.sql').read_text())
@@ -293,27 +286,28 @@ class PostgresRecoveryTests(unittest.TestCase):
         self.admin.execute('INSERT INTO db1_delivery.compatibility(metadata) VALUES (%s)',(adapter.compatibility,))
         self.admin.execute('GRANT USAGE ON SCHEMA public,db1_delivery TO runtime_app')
         self.admin.execute('GRANT SELECT ON ALL TABLES IN SCHEMA public,db1_delivery TO runtime_app')
-        self.admin.execute('GRANT INSERT ON public.fact_vehicle,public.fact_vehicle_colour,public.fact_plate_read,public.fact_vehicle_make,db1_delivery.acceptance,db1_delivery.row_receipt TO runtime_app')
+        self.admin.execute('GRANT INSERT ON public.dim_model,public.dim_run,public.media_object,public.fact_vehicle,public.fact_vehicle_colour,public.fact_plate_read,public.fact_vehicle_make,db1_delivery.acceptance,db1_delivery.row_receipt TO runtime_app')
         self.admin.execute('GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO runtime_app')
         self.admin.execute('INSERT INTO public.dim_org VALUES (%s,%s)',(ORG,'isolated test'))
         self.admin.execute('INSERT INTO public.dim_camera(camera_key,camera_id,org_id,timezone,valid_from) OVERRIDING SYSTEM VALUE VALUES (41,%s,%s,%s,%s)',
             (camera.camera_id,ORG,camera.timezone,camera.valid_from))
-        self.admin.execute("INSERT INTO public.dim_model(model_key,model_name,version,task) OVERRIDING SYSTEM VALUE VALUES (91,'detector',1,'detect')")
         self.admin.execute("INSERT INTO public.dim_class(class_key,name,class_group) OVERRIDING SYSTEM VALUE VALUES (11,'unknown','vehicle')")
-        self.admin.execute("INSERT INTO public.media_object(media_key,org_id,camera_key,ts,kind,bucket,object_key,content_type,bytes,sha256) OVERRIDING SYSTEM VALUE VALUES (101,%s,41,%s,'clip','isolated-test','input.mp4','video/mp4',0,%s)",
-            (ORG,context.started_at,'a'*64))
-        self.admin.execute("INSERT INTO public.dim_run(run_key,run_id,org_id,lane_key,camera_key,model_key,source_kind,source_media_key,started_at,service_version) OVERRIDING SYSTEM VALUE VALUES (51,'run',%s,5,41,91,'file',101,%s,%s)",
-            (ORG,context.started_at,context.service_version))
-        registrations=self.broker.path/'registrations';registrations.mkdir()
-        path=registrations/'run.json'
-        path.write_text(json.dumps(asdict(resolutions),default=lambda item:item.isoformat() if isinstance(item,datetime) else str(item)))
-        path.chmod(0o600)
-        self.broker.publish('track.sealed',3,dict(evidence=evidence),track=1)
+        source=self.broker.path/'input.mp4';source.write_bytes(b'isolated source bytes')
+        digest=sha256(source.read_bytes()).hexdigest()
+        media=stage_source(self.broker.settings,source,digest,context.camera.camera_id,dict(width=1920,height=1080))
+        self.broker.publish('run.started',1,dict(source_kind='mp4',source_sha256=digest,source_media=media,
+            detector=dict(model_name='detector',version=1,task='detect'),context=dict(started_at=context.started_at.isoformat(),
+                camera_timezone=camera.timezone,camera_valid_from=camera.valid_from.isoformat(),camera_valid_to=None,
+                service_version=context.service_version)))
         def make(service,name,hook=lambda phase:None):
             state=self.state()
             consumer=SharedConsumer(self.broker.settings,service,name,state,
-                ProductionDelivery(self.broker.settings,state,registrations),reclaim_ms=1,hook=hook)
+                ProductionDelivery(self.broker.settings,state),reclaim_ms=1,hook=hook)
             self.addCleanup(consumer.close);return consumer
+        make('plate','plate').step();make('attributes','attributes').step()
+        self.assertEqual(self.admin.execute('SELECT count(*) FROM public.dim_run').fetchone()[0],1)
+        self.assertEqual(self.admin.execute('SELECT count(*) FROM public.dim_model').fetchone()[0],1)
+        self.broker.publish('track.sealed',3,dict(evidence=evidence),track=1)
         make('plate','plate').step()
         def crash(phase):
             if phase=='committed_before_ack':raise RuntimeError('crash after analytical commit')

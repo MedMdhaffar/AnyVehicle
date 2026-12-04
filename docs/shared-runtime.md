@@ -23,6 +23,9 @@ RunStore -> launch pipe gate -> vehicle_console_worker.run
 ```
 
 The console owns UI/inference only. Consumers and Redis/PostgreSQL outlive it.
+The launcher waits for shared-mode producer_enabled before starting Vite;
+full_stack_ready is a legacy fixture flag and stays false in shared mode. An
+HTTP 200 from /api/t1/stack/ alone does not imply that legacy flag becomes true.
 The producer never starts/stops Redis, creates database fixtures, consumes its
 stream, deletes epochs, or waits for PostgreSQL at EOF. Completed producer status
 does not mean PostgreSQL delivery is complete. `check_shared_run.py` checks that
@@ -38,6 +41,17 @@ Neither service initializes an inference model or imports torch/Paddle on its
 tested execution path. DINO query features are matched against a frozen,
 checksum-verified gallery using the existing CPU ReferenceIndex.match. The
 attribute process does not execute plate rules when joining committed decisions.
+
+The worker and GPU preflight call native_runtime.prepare before native imports.
+It loads the interpreter/base environment's libstdc++.so.6 when present. This
+prevents OpenCV/torch from selecting an older system C++ ABI before Conda ICU,
+which otherwise caused the manufacturer binding import to fail with
+`CXXABI_1.3.15 not found`. No system libraries, wheels, weights or model rules are
+modified. The audited llama_cpp package imports optional diskcache/SQLite support,
+but no disk cache is instantiated; the SQLite connection audit guard remains
+active. The native-import regression test verifies imports and blocked database
+access without constructing an inference model. GPU inference still needs a
+real run on the host.
 
 ## Event contract and compatibility
 
@@ -75,9 +89,13 @@ available, and refuses v4 directories instead of constructing a SQLite outbox.
 Platform migration owners must review/install `src/contracts/shared_runtime_v4.sql`
 explicitly, and supply approved existing DB1 tables and adapter compatibility
 metadata. `src/db1_contract/*.sql` describes a development contract; the retained
-`src/tests/db1_integration/acceptance_proposal.sql` explicitly requires platform
-review before deployment. Services never apply these files or provision tenants,
-cameras, runs, models, catalogues, roles, or databases.
+`src/tests/db1_integration/acceptance_proposal.sql` is the historical test proposal.
+The explicit service-owned setup template is now
+`src/contracts/db1_delivery_v1.sql`; it still needs platform review before
+deployment. Services never apply these files or provision tenants,
+cameras, catalogues, roles, or databases. The CPU services now insert missing run,
+detector/recognition model and source-media metadata into the existing tables;
+they never create schema or user accounts.
 
 Dedicated normal LOGIN/NOBYPASSRLS role, not schema owner/superuser. Grant USAGE on
 `waycon_runtime`, SELECT on compatibility, SELECT/INSERT/UPDATE on inbox,
@@ -85,6 +103,58 @@ track_state, results and accepted; no DELETE needed. Existing DB1 adapter grants
 must include public reference-table SELECT, four fact INSERTs, acceptance and
 row_receipt INSERT/SELECT and required sequence USAGE. Tenant tables must enable
 and FORCE RLS. Adapter requires PostgreSQL 16 and its exact compatibility marker.
+Automatic registration additionally requires INSERT on public.dim_model,
+public.dim_run and public.media_object, with their sequence USAGE. Organization,
+camera/SCD2 version, vehicle lane, calendar and label catalogues must already
+exist. They are not created or renamed from inference output.
+
+Consumer startup probes required relations with read-only to_regclass calls
+before consuming Redis. Missing runtime/delivery/platform tables produce one
+`database_schema_setup_required` report with `missing_tables` and `retry=false`,
+then exit 2. Automatic registration inserts records into existing tables; it does
+not install the schemas. A table removed while processing similarly stops the
+service without ACKing the failed event. Schema setup belongs to the database
+owner; restarting or changing environment variables cannot create these tables.
+
+If the three db1_delivery tables are missing, generate the one-time SQL, including
+the exact compatibility marker for the current recognition adapter:
+
+```bash
+python -B src/scripts/prepare_delivery_schema.py
+```
+
+This writes `runtime/db1-delivery-setup.sql` and never connects to PostgreSQL or
+Redis. Review that generated file. With the database owner's authorization,
+apply it once using the same setup connection used for the runtime schema:
+
+```bash
+psql -h 127.0.0.1 -p 5433 -U intern -d intern \
+  -v ON_ERROR_STOP=1 -f runtime/db1-delivery-setup.sql
+```
+
+It creates only db1_delivery.compatibility, acceptance and row_receipt, their
+tenant policies and the compatibility row in one transaction. Existing public
+tables, rows, users and grants remain unchanged. Existing tables are not dropped,
+truncated or replaced; rerunning an already-applied setup fails rather than
+overwriting delivery history. Do not apply the template directly or use the old
+fixture setup to initialize a shared database. Restart the consumer afterward.
+
+For the existing development server where `intern` is the only administrator,
+both CPU service processes may explicitly enable:
+
+```bash
+export WAYCON_DEV_ALLOW_INTERN_SUPERUSER=1
+```
+
+This exception accepts a privileged role only when both session_user and
+current_user are `intern`. Other privileged users and role switching remain
+rejected; the default remains unprivileged roles only. The services log a startup
+warning because PostgreSQL tenant RLS does not protect a superuser/BYPASSRLS
+connection. This is a development exception, not tenant-isolation validation.
+It changes no database roles or grants, and does not skip schema, registration,
+tenant identity, payload conflict, commit or ACK validation. Unset it for normal
+production role enforcement. The existing private intern DSN can be supplied
+through WAYCON_DATABASE_DSN_FILE without copying its password.
 
 1. `SharedConsumer.step` reads at most 32 events (hard limit 128), blocking at
    most 250 ms for a batch. It commits that batch immediately; no EOF batch.
@@ -135,6 +205,13 @@ to this tenant. Redis Cluster has not been exercised; both Lua keys use one hash
 slot. AOF protection is a local-primary contract, not replicated failover or
 disk-loss protection. Platform backup/replication remains an operational concern.
 
+Redis authentication is independent of PostgreSQL. An authenticated URL has the
+form `redis://USERNAME:PERCENT_ENCODED_PASSWORD@HOST:PORT/0` (`default` is the
+usual requirepass user). Enter credentials privately; do not print the URL.
+Consumer authentication and ACL failures now report `redis_authentication_failed`
+or `redis_acl_permission_denied` once and exit 2. Connection outages still retry;
+changing SQL schemas cannot repair Redis credentials or command permissions.
+
 Stream entries have no TTL or MAXLEN trim. Fixed required groups start at 0-0.
 `<stream>:acks` is a hash of entry ID to the two-group ACK bitmap; Lua XACKs and
 updates it, then XDELs an entry and its bitmap only when both groups have ACKed.
@@ -170,6 +247,8 @@ never destroys Redis work still needed by consumers.
 | `crops/track-<service-id>-vehicle.png`, `...-plate.png` | Kept for selected settled result when available. Durable write finishes before publishing references. |
 | `required-spill/*.png` | Only lossless internal inference retention above 128 MiB RAM budget; released after use, never published as result evidence. |
 | `runtime-assets/reference-index.npz` and `.json` | Frozen, hashed gallery for CPU policy recovery; keep while events/results require it. |
+| `media-objects/waycon-local-media/<org>/<camera-hash>/clips/<sha>.video` under the artifact root | One retained source copy per camera/checksum for MP4 registration. Actual bytes are copied, hashed and fsynced before publishing their URI; RTSP creates no clip. |
+| `runtime/registrations/<run-id>.json` and per-run `.lock` | Automatically generated private database-key mappings and writer coordination, not an acceptance/outbox journal. |
 | `crops.json` | Compact currently retained selected-crop manifest; durable historical references are in PG results. Not a full run-row journal. |
 | `config.json`, `status.json`, lifecycle/worker/stop files | Retained. Status updates at most once/second plus state transitions/finalization; `rows=[]`. No settled-row list serialized every frame. |
 | `preview.jpg` | Latest-only background writer, at most one pending plus one in-flight; offers every 500 ms, optional stale frames coalesce. Errors counted. EOF/stop joins writer. RTSP decoder no longer writes competing live-preview/input-counts files. |
@@ -195,6 +274,16 @@ The new runtime never imports that fixture path.
 
 ## Configuration and exact commands
 
+For this checkout's local development instance, Redis was started separately on
+port **6381**. Source `runtime/waycon-dev.env` from the repository root in each
+engine/consumer terminal to reuse the supplied organization/camera/DSN-file
+settings. This contains no password and enables the explicit intern development
+exception. Keep the Redis terminal running; its data-directory name
+`runtime/redis-6380` does not change the listening port. The unrelated server on
+6379 is not used. This development file is installation-specific, not a shared
+production configuration. Live connectivity cannot be verified from this
+sandbox; use the commands on the host.
+
 From repository root, activate cuda-dev. Set these to **platform-supplied** values;
 the placeholders below are not usable registrations. Keep Redis credentials in
 the environment/private launcher config and the DSN in an owned mode-0600 file.
@@ -208,21 +297,56 @@ export WAYCON_CAMERA_VALID_FROM='<camera SCD2 timestamp with timezone>'
 export WAYCON_ARTIFACT_ROOT='/home/intern/part-time/waycon-main'
 export T1_CONSOLE_RUN_ROOT="$WAYCON_ARTIFACT_ROOT/src/vehicle/media/t1-console"
 export WAYCON_DATABASE_DSN_FILE='<owned private PG16 application DSN file>'
-export WAYCON_REGISTRATIONS_DIR='<private directory of platform-approved run registrations>'
+unset WAYCON_REGISTRATIONS_DIR
 export T1_CONSOLE_DB1=shared
 ```
 
-Registration file `<WAYCON_REGISTRATIONS_DIR>/<run_id>.json`, owned mode 0600,
-contains JSON serialization of `db1_rows.records.Resolutions`: `run`, `classes`,
-`colours`, `plate_categories`, `models`, `media`, `manufacturers`. Run includes
-registered run/camera/detector/database keys, lane name/key, source media, original
-started_at, version, date keys, provenance, and **synthetic=false**. Camera has org,
-logical/key identity, timezone and validity. Models map original recognition
-model identities to approved keys. Dimensions explicitly mark approved mappings.
-Media uses registered object-store identities when present. Source context/model
-identities are available in run.started/run.models/sealed events and status.
-No script here guesses or auto-approves platform registrations; that integration
-must be supplied and tested before cutover.
+Consumers now create missing run/model registrations automatically and generate
+the mapping files. Leave WAYCON_REGISTRATIONS_DIR unset: the default is
+`$WAYCON_ARTIFACT_ROOT/runtime/registrations`, created on the first event. An
+explicit WAYCON_REGISTRATIONS_DIR only overrides that location; it does not
+enable a separate read-only mode. Both services must share the same directory.
+Do not use a different folder per service.
+
+On run.started, each service commits the original start metadata to its durable
+runtime state, then idempotently inserts/resolves the detector, input media and
+dim_run record before ACK. The metadata describes the actual run ID, camera
+version, start timestamp, model name/version/task and source; no latest-run or
+model fallback is used. Both services use the same natural identities. Database
+uniqueness/advisory locks and conflict checks reject incompatible existing rows.
+No INSERT overwrites a different registered payload.
+
+On each joined track.sealed result, the service registers newly executed model
+identities and resolves existing class/colour/category/manufacturer catalogue
+entries by exact name. The mapping JSON is updated with a union of all previous
+models/dimensions/dates. Both services serialize updates with a per-run file lock
+(five-second acquisition bound) and PostgreSQL run lock. Metadata transactions
+commit before the mode-0600 JSON becomes visible through atomic fsync/rename.
+The service loads that file for normal adapter delivery. A crash after metadata
+commit but before the JSON write retries idempotently and regenerates the file.
+File errors propagate and leave the event unacknowledged. JSON contains only
+registrations, not accepted results, passwords, image pixels or a file outbox.
+
+MP4 registration retains a verified content-addressed source under
+`$WAYCON_ARTIFACT_ROOT/media-objects/waycon-local-media/`. Its DB bucket is
+`waycon-local-media`; object_key is relative to that directory. This is an
+explicit **local filesystem media namespace**, not an S3/MinIO upload. Consumers
+must share this mount; a platform media reader must map that namespace to the
+same directory. S3 delivery/serving is not implemented here. The producer keeps
+its original decode path and copies source bytes only for durable registration.
+Unchanged camera/checksum pairs reuse the retained file; mutation is rejected.
+This adds initial copy/hash/disk cost (`source.persist`) and disk retention; it
+must be included in new benchmark results, with first-copy versus reuse noted.
+RTSP registers source_kind=stream and does not retain a source clip.
+
+Missing organization/camera/lane/calendar/catalogue entries, missing grants,
+conflicting metadata or failed file writes still block delivery, with safe error
+codes and pending events preserved. They are not fixed by creating new schemas
+or by silently mapping labels. Older v4 run.started events without the new source
+metadata cannot be auto-registered; they remain pending with an explicit rerun
+code. New runs publish the required metadata and retain it in PostgreSQL even
+after both groups ACK the header. check_shared_run.py reads counts directly from
+PostgreSQL without needing a registration-directory environment variable.
 
 Enable the following **only in isolated staging for validation**, then in
 production only after the remaining recovery/real-model checks pass:
@@ -254,8 +378,8 @@ and no CPU consumers on that tenant stream. Both groups are still created and
 input remains recoverable. `--db1 off` is a compatibility CLI flag and cannot
 stop independently running consumers. Repeat with both services running and a
 fresh output directory `benchmarks/shared-delivery-gpu-001` for end-to-end work.
-Have the platform register that new run while it is processing. Verify facts
-appear before run.ended (for tracks that settle early), then:
+Run/model/input registrations and their JSON are generated while processing.
+Verify facts appear before run.ended (for tracks that settle early), then:
 
 ```bash
 python -B src/scripts/check_shared_run.py benchmarks/shared-delivery-gpu-001 --timeout 120
@@ -268,6 +392,8 @@ same producer. Validate a real RTSP start/Stop, outage and queued late work too.
 
 ```bash
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_shared_runtime.py' -v
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_platform_registrations.py' -v
+PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_runtime_registration.py' -v
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_shared_producer.py' -v
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python -B -m unittest discover -s tests -p 'test_recognition_benchmark.py' -v
 WAYCON_TEST_PG_BIN=/usr/lib/postgresql/16/bin \
@@ -279,8 +405,9 @@ Recovery tests create private temporary clusters only: PG outage, pre-commit
 rollback/reclaim, commit-before-ACK state dedup, immutable acceptance conflict,
 both domain results before EOF, AOF restart/PEL/first ACK, capacity, EOF retention.
 The PG16-only analytical test installs the development contracts exclusively in
-that private cluster, exercises ProductionDelivery/DB1Adapter, kills Redis after
-fact commit/before ACK, and checks one fact/acceptance after retry. It does not
+that private cluster, automatically registers its run/model/media and JSON,
+exercises ProductionDelivery/DB1Adapter, kills Redis after fact commit/before ACK,
+and checks one fact/acceptance after retry using retained run-start metadata. It does not
 prove production schema compatibility or every real-model domain combination.
 Existing deleted `vehicle/common/tests` fixtures were not restored or imported.
 
@@ -323,12 +450,16 @@ timing or speedup has been measured here.
 
 Local verification completed on this checkout:
 
-- 19 executable tests passed (7 benchmark, 2 simulated producer, 10 protocol/CPU
-  rules/guard/crop tests). Four Redis tests skipped; the PostgreSQL recovery class
+- 37 executable checks passed across the suites (7 benchmark, 2 simulated producer,
+  10 protocol/CPU rules/guard/crop, 4 role-policy, 7 existing-registration lookup,
+  7 automatic-registration tests). Automatic tests include file-write recovery,
+  concurrent mapping writers, idempotent metadata, conflicts and actual source
+  bytes. Their database is a contract-shaped test double, not a live PG result.
+  Four Redis tests skipped; the PostgreSQL recovery class
   could not start, so its seven tests, including analytical delivery, did not run.
 - Isolated Redis and PostgreSQL both failed Unix socket binding with
   `Operation not permitted`; no infrastructure recovery claim follows.
-- 154 Python files parsed with AST, schema JSON parsed, App.jsx ESLint passed,
+- 158 Python files parsed with AST, schema JSON parsed, App.jsx ESLint passed,
   Vite production build passed. Existing whitespace warnings in the user's
   recognition_run comments were left unchanged; unrelated deleted tests and
   existing classifier/model/artifact changes were not restored or cleaned up.

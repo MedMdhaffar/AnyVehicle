@@ -79,6 +79,7 @@ def manifest(video, config, environment):
             differences=['Current dirty source revision recorded above.',
                 'No browser polling or Django server is launched; the actual console worker is used.',
                 'Fresh worker/model load; shared persistent Redis; OS/GPU filesystem caches are not cleared.',
+                'Automatic MP4 registration retains a source copy on first use; later identical sources reuse it. See source.persist.',
                 '--db1 off does not stop independent consumers. Isolate the benchmark stream for the processing-only comparison.']),
         step1_reference=dict(frames=1412,wall_seconds=732.0308718,
             evaluation_sqlite_seconds=367.161431,evaluation_sqlite_transactions=14617,
